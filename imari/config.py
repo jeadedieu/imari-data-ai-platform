@@ -32,6 +32,12 @@ CLICKHOUSE_USER = os.environ.get("CLICKHOUSE_USER", "imari")
 CLICKHOUSE_PASSWORD = os.environ.get("CLICKHOUSE_PASSWORD", "imari")
 CLICKHOUSE_DB = os.environ.get("CLICKHOUSE_DB", "analytics")
 
+# Secret key for pseudonymising personal identifiers (HMAC-SHA256) before they leave the warehouse.
+# Whoever holds the key can re-link pseudonyms to people, so in production it lives in a secrets
+# vault held by the custodian, never in code. Changing it changes every pseudonym.
+DEV_PSEUDONYMISATION_KEY = "dev-only-key-change-me"
+PSEUDONYMISATION_KEY = os.environ.get("PSEUDONYMISATION_KEY", DEV_PSEUDONYMISATION_KEY)
+
 
 def db_url(database: str) -> str:
     return f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{database}"

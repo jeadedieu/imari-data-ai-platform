@@ -16,7 +16,7 @@ its sources.
 | 1 | Sources: OLTP returns system + simulator, World Bank API, incremental extraction | ✅ |
 | 2 | Data quality: profiling, business rules, DAMA dimensions, scorecard | ✅ |
 | 3 | ClickHouse analytics layer (OLAP) + OLTP vs OLAP benchmark | ✅ |
-| 4 | Governance: glossary, catalogue, ownership, classification, lineage | ⏳ |
+| 4 | Governance: glossary, catalogue, ownership, classification, lineage, policy as code | ✅ |
 | 5 | Secure API serving certified datasets | ⏳ |
 | 6 | RAG over policy documents | ⏳ |
 | 7 | AI agent with tools and guardrails | ⏳ |
@@ -60,6 +60,8 @@ requirements.md            owner, steward, DAMA                                 
 - **Two layers of testing:** dbt tests guard technical integrity (keys, relationships); the rules
   engine checks *business* rules owned by the business, with severity, owner and history.
 - **Every failing record is stored with its key**, so stewards can fix it at the source.
+- **Certification fails closed:** each run records which returns it checked; a return no run has checked
+  is *unchecked* and never published (a regression found by CI on a fresh database).
 - **Profiling** (`--step profile`) records nulls, distinct counts, ranges and averages per column.
 - **Testing the tests:** the simulator records every error it plants; an integration test proves
   the rules catch **all** of them and that no critical rule flags a clean return
@@ -89,6 +91,35 @@ PostgreSQL (OLTP + governed warehouse)                       ClickHouse 26.8 LTS
   both databases. ClickHouse wins full-scan analytics by an order of magnitude; PostgreSQL wins
   single-row lookups by primary key, which is why the platform uses both.
 
+## Phase 4 at a glance: data governance (DAMA-DMBOK)
+
+```
+dbt manifest ───────────┐                                   meta.catalog_asset / _column
+PostgreSQL schema ──────┼──► harvest ──► data catalogue ──► meta.lineage_edge, glossary_term
+ClickHouse system.* ────┤                    │              docs/governance/catalog.md, lineage.md, glossary.md
+publisher code ─────────┘                    ▼
+config/governance/*.yml  ──────────► policy checks GOV-01..08 ──► fail the run on a violation (and in CI)
+(domains, classification, glossary)
+```
+
+- **[Governance policy](docs/governance/policy.md)** aligned with DAMA-DMBOK 2: Council, owners, stewards,
+  custodian; principles; classification and handling; personal data; issue escalation; change management;
+  a map of the 11 knowledge areas to the platform.
+- **Harvested, not hand-typed catalogue** ([catalog.md](docs/governance/catalog.md)): 47 assets and 280 columns,
+  each with an owner (via its domain) and a classification. Documentation that drifts from the real schema
+  is caught.
+- **Business glossary** ([glossary.md](docs/governance/glossary.md)): 15 terms with definition, formula, owner,
+  the columns that implement them and the quality rules that protect them.
+- **Lineage** ([lineage.md](docs/governance/lineage.md)) from source-system tables to ClickHouse, including
+  materialized views. Impact analysis and provenance are recursive SQL queries:
+  `python -m imari.governance impact raw.returns_submission_line` lists every affected asset and its owner.
+- **Personal data:** payer ids are *restricted* and never leave PostgreSQL. ClickHouse receives a keyed-hash
+  pseudonym (HMAC-SHA256), so distinct-payer counts stay exact but nobody can reverse it without the key.
+  A check on the data itself (GOV-07) proves no raw id reached ClickHouse.
+- **Policy as code:** 8 checks (ownership, documentation, classification, drift, glossary, handling rules,
+  pseudonymisation, lineage) run at the end of every pipeline run and in CI. Each check is tested against a
+  deliberately planted violation.
+
 ## Run it
 
 ```bash
@@ -98,7 +129,8 @@ pip install -r requirements-dev.txt
 copy .env.example .env                       # (Linux/macOS: cp)
 python -m simulator.bank_returns             # institutions submit returns up to today
 python -m simulator.payments                 # payment switch feed (3M rows; --rows to change)
-python -m imari.pipeline                     # load, build, quality rules, marts, publish to ClickHouse
+python -m imari.pipeline                     # load, build, quality, marts, publish, governance checks
 python -m imari.pipeline --step benchmark    # PostgreSQL vs ClickHouse
+python -m imari.governance impact raw.returns_submission_line   # what a change would affect
 pytest                                       # unit tests (integration tests need *_test DBs)
 ```

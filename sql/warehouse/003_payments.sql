@@ -3,6 +3,9 @@
 -- national switch, landed as delivered. Large (millions of rows): the dataset
 -- used to compare PostgreSQL (row store) with ClickHouse (column store).
 -- =============================================================================
+-- pgcrypto provides hmac(), used to pseudonymise payer ids before they leave the warehouse.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 CREATE TABLE IF NOT EXISTS raw.payment_transaction (
     txn_id          bigint PRIMARY KEY,
     txn_ts          timestamptz NOT NULL,

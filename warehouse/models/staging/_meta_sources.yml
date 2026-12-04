@@ -5,5 +5,17 @@ sources:
     description: Tables written by the pipeline itself (data quality results).
     tables:
       - name: dq_run
+        description: One row per data quality run.
+        config: {meta: {domain: data_management, classification: internal, origin: imari_pipeline.quality_engine}}
       - name: dq_failure
+        description: Every record that failed a data quality rule, with its key and details.
+        config: {meta: {domain: data_management, classification: confidential, origin: imari_pipeline.quality_engine}}
+      - name: dq_run_scope
+        description: Which return versions each quality run checked (the evidence behind certification).
+        config: {meta: {domain: data_management, classification: internal, origin: imari_pipeline.quality_engine}}
+      - name: dq_result
+        description: Rows checked, failed and errors per rule per run.
+        config: {meta: {domain: data_management, classification: internal, origin: imari_pipeline.quality_engine}}
       - name: dq_rule
+        description: The data quality rule registry, synced from config/dq_rules.yml.
+        config: {meta: {domain: data_management, classification: internal, origin: imari_pipeline.quality_engine}}

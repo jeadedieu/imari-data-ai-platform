@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS {db}.fact_payment
     txn_id             UInt64,
     txn_ts             DateTime64(0, 'Africa/Kigali'),
     txn_date           Date,
-    payer_id           UInt32,
+    payer_id           UInt64,             -- pseudonym (keyed hash), see 002_metadata.sql
     sender_code        LowCardinality(String),
     receiver_code      LowCardinality(String),
     channel            LowCardinality(String),

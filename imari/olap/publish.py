@@ -41,20 +41,45 @@ PAYMENT_COLUMNS = ["txn_id", "txn_ts", "txn_date", "payer_id", "sender_code", "r
                    "district", "purpose", "amount_rwf", "status"]
 PAYMENT_SELECT = """
     SELECT txn_id, to_char(txn_ts AT TIME ZONE 'Africa/Kigali', 'YYYY-MM-DD HH24:MI:SS'),
-           (txn_ts AT TIME ZONE 'Africa/Kigali')::date, payer_id, sender_code, receiver_code, channel,
+           (txn_ts AT TIME ZONE 'Africa/Kigali')::date, {payer}, sender_code, receiver_code, channel,
            district, purpose, amount_rwf, status
     FROM raw.payment_transaction
     WHERE txn_ts >= ({m}::date::timestamp AT TIME ZONE 'Africa/Kigali')
       AND txn_ts <  (({m}::date + interval '1 month')::timestamp AT TIME ZONE 'Africa/Kigali')"""
 
+# payer_id is restricted personal data: it never leaves PostgreSQL in clear. ClickHouse receives a
+# pseudonym: HMAC-SHA256(payer_id, secret key), first 15 hex digits = a 60-bit integer.
+#  * deterministic - the same payer always gets the same pseudonym, so distinct counts still work
+#  * keyed         - without the key nobody can rebuild the mapping by hashing all possible ids
+#                    (a plain unkeyed hash of a small id space is trivially reversible)
+#  * 60 bits       - collisions among 600k payers are practically impossible (~1 in 6 million)
+PSEUDONYM_SQL = "('x' || substr(encode(hmac(payer_id::text, {key}, 'sha256'), 'hex'), 1, 15))::bit(60)::bigint"
 
-def ensure_schema(ch) -> None:
+# Where each ClickHouse table is published from: also read by the data catalogue for lineage.
+PUBLISHED_FROM = {**SNAPSHOT_TABLES, "fact_payment": PAYMENT_SELECT}
+
+
+def _payment_select(month: str) -> str:
+    key = "'" + config.PSEUDONYMISATION_KEY.replace("'", "''") + "'"
+    return PAYMENT_SELECT.format(m=month, payer=PSEUDONYM_SQL.format(key=key))
+
+
+def ensure_schema(ch) -> bool:
+    """Create or migrate the analytics schema and apply its governance metadata.
+    Returns True when a migration changed what the data means, so every month must be republished."""
     ch.command(f"CREATE DATABASE IF NOT EXISTS {DB}")
+    old = ch.query_df(f"SELECT type FROM system.columns WHERE database = '{DB}' AND table = 'fact_payment' "
+                      f"AND name = 'payer_id'")
     run_sql_file(ch, config.SQL_DIR / "clickhouse" / "001_analytics.sql", DB)
+    run_sql_file(ch, config.SQL_DIR / "clickhouse" / "002_metadata.sql", DB)
+    needs_republish = not old.empty and old["type"].iloc[0] == "UInt32"
+    if needs_republish:
+        log.warning("fact_payment held raw payer ids (UInt32): republishing every month with pseudonyms")
     ch.command(f"""INSERT INTO {DB}.dim_date
         SELECT d, toYear(d), toQuarter(d), toMonth(d), toStartOfMonth(d), toDayOfWeek(d), toDayOfWeek(d) >= 6
         FROM (SELECT toDate('2020-01-01') + number AS d FROM numbers(4018))
         WHERE (SELECT count() FROM {DB}.dim_date) = 0""")
+    return needs_republish
 
 
 def _copy_csv(wh: Engine, select: str) -> bytes:
@@ -118,7 +143,7 @@ def publish_payments(ch, wh: Engine, full: bool = False) -> int:
         for table in ("fact_payment", "agg_payment_daily"):          # the MV's target too!
             ch.command(f"ALTER TABLE {DB}.{table} DROP PARTITION {key}")
         month = f"'{key[:4]}-{key[4:]}-01'"
-        rows = _copy_csv(wh, PAYMENT_SELECT.format(m=month))
+        rows = _copy_csv(wh, _payment_select(month))
         if rows:
             ch.insert_csv(f"{DB}.fact_payment", PAYMENT_COLUMNS, rows)
     after = _compare(_month_totals_pg(wh), _month_totals_ch(ch))
@@ -135,6 +160,8 @@ def publish_payments(ch, wh: Engine, full: bool = False) -> int:
 
 
 def publish_all(ch, wh: Engine, full: bool = False) -> None:
-    ensure_schema(ch)
+    if config.PSEUDONYMISATION_KEY == config.DEV_PSEUDONYMISATION_KEY:
+        log.warning("using the development pseudonymisation key: set PSEUDONYMISATION_KEY in .env")
+    migrated = ensure_schema(ch)
     publish_snapshots(ch, wh)
-    publish_payments(ch, wh, full=full)
+    publish_payments(ch, wh, full=full or migrated)

@@ -1,0 +1,151 @@
+# Business glossary: the agreed meaning of each business term, who owns it, and where it lives.
+#
+#   implemented_by - the catalogue columns that hold the term (asset.column). Policy check GOV-05
+#                    fails if a column listed here doesn't exist: the glossary can't drift away
+#                    from the data.
+#   dq_rules       - the data quality rules (config/dq_rules.yml) that protect the term.
+#   status         - approved (signed off by the domain owner) or draft.
+#
+# The glossary is the business view, the catalogue the technical view; implemented_by links them.
+
+terms:
+  - id: supervised_institution
+    name: Supervised institution
+    domain: prudential_supervision
+    status: approved
+    definition: A bank or microfinance institution licensed and supervised by the regulator, identified by a stable institution code.
+    synonyms: [reporting institution, licensed institution]
+    implemented_by: [mart.dim_institution.institution_code, clickhouse.dim_institution.institution_code]
+    dq_rules: []
+
+  - id: prudential_return
+    name: Prudential return
+    domain: prudential_supervision
+    status: approved
+    definition: >
+      The monthly report an institution submits with its balance-sheet and income figures for one reporting
+      period. An institution may resubmit; each resubmission is a new version and only the latest is current.
+    synonyms: [monthly return, regulatory return]
+    implemented_by: [mart.fct_prudential_monthly.submission_id]
+    dq_rules: [RET-001, RET-002, RET-003, RET-010]
+
+  - id: reporting_period
+    name: Reporting period
+    domain: prudential_supervision
+    status: approved
+    definition: The calendar month a return reports on, identified by its first day. Returns are due 15 days after the month ends.
+    implemented_by: [mart.fct_prudential_monthly.period_start]
+    dq_rules: [RET-003]
+
+  - id: certified_return
+    name: Certified return
+    domain: prudential_supervision
+    status: approved
+    definition: >
+      A current return version that the latest data quality run checked and that passed every rule.
+      "Needs review" passed every critical rule but has warnings. "Rejected" failed a critical rule and
+      "unchecked" was not (yet) checked; both are excluded from all published data.
+    implemented_by: [mart.fct_prudential_monthly.quality_status, clickhouse.fact_prudential_monthly.quality_status]
+    dq_rules: [RET-002, RET-004, RET-005, RET-006, RET-010]
+
+  - id: non_performing_loan
+    name: Non-performing loan (NPL)
+    domain: prudential_supervision
+    status: approved
+    definition: A loan whose principal or interest is 90 days or more past due. Reported as a total amount in RWF.
+    implemented_by: [mart.fct_prudential_monthly.npl, clickhouse.fact_prudential_monthly.npl]
+    dq_rules: [RET-005, RET-006]
+
+  - id: npl_ratio
+    name: NPL ratio
+    domain: prudential_supervision
+    status: approved
+    definition: The share of gross loans that are non-performing. The main indicator of credit risk.
+    formula: non-performing loans / total gross loans
+    unit: ratio (0-1)
+    implemented_by: [mart.fct_prudential_monthly.npl_ratio, clickhouse.fact_prudential_monthly.npl_ratio]
+    dq_rules: [RET-005, RET-006]
+
+  - id: tier1_capital_ratio
+    name: Tier 1 capital ratio
+    domain: prudential_supervision
+    status: approved
+    definition: Core capital as a share of risk-weighted assets. Measures the capacity to absorb losses.
+    formula: tier 1 capital / risk-weighted assets
+    unit: ratio
+    implemented_by: [mart.fct_prudential_monthly.tier1_capital_ratio, clickhouse.fact_prudential_monthly.tier1_capital_ratio]
+    dq_rules: [RET-009]
+
+  - id: liquid_assets_ratio
+    name: Liquid assets ratio
+    domain: prudential_supervision
+    status: approved
+    definition: Liquid assets as a share of total assets. Measures the ability to meet short-term obligations.
+    formula: liquid assets / total assets
+    unit: ratio (0-1)
+    implemented_by: [mart.fct_prudential_monthly.liquid_assets_ratio, clickhouse.fact_prudential_monthly.liquid_assets_ratio]
+    dq_rules: [RET-006]
+
+  - id: loan_to_deposit_ratio
+    name: Loan-to-deposit ratio
+    domain: prudential_supervision
+    status: approved
+    definition: Gross loans as a share of customer deposits. High values signal reliance on non-deposit funding.
+    formula: total gross loans / total deposits
+    unit: ratio
+    implemented_by: [mart.fct_prudential_monthly.loan_to_deposit_ratio, clickhouse.fact_prudential_monthly.loan_to_deposit_ratio]
+    dq_rules: [RET-002]
+
+  - id: return_on_assets_monthly
+    name: Return on assets (monthly)
+    domain: prudential_supervision
+    status: approved
+    definition: Net income for the month as a share of total assets. Not annualised; multiply by 12 for an annual rate.
+    formula: monthly net income / total assets
+    unit: ratio
+    implemented_by: [mart.fct_prudential_monthly.return_on_assets_monthly, clickhouse.fact_prudential_monthly.return_on_assets_monthly]
+    dq_rules: [RET-007]
+
+  - id: macro_indicator
+    name: Macroeconomic indicator
+    domain: macro_statistics
+    status: approved
+    definition: An annual country-level statistic (inflation, GDP growth, interest rates, credit) as published by the World Bank.
+    implemented_by: [mart.fct_macro_indicator.value, clickhouse.fact_macro_indicator.value]
+    dq_rules: [WB-001, WB-002, WB-003]
+
+  - id: payment_transaction
+    name: Payment transaction
+    domain: payments_oversight
+    status: approved
+    definition: One payment instruction routed through the national switch, from a sending to a receiving institution.
+    implemented_by: [raw.payment_transaction.txn_id, clickhouse.fact_payment.txn_id]
+    dq_rules: []
+
+  - id: payer
+    name: Payer
+    domain: payments_oversight
+    status: approved
+    definition: >
+      The person or business that initiates a payment. Personal data: the identifier received from the switch
+      is restricted and never leaves the warehouse; analytics use a pseudonym (keyed hash) that still allows
+      counting distinct payers but cannot be reversed without the key.
+    implemented_by: [raw.payment_transaction.payer_id, clickhouse.fact_payment.payer_id]
+    dq_rules: []
+
+  - id: payment_channel
+    name: Payment channel
+    domain: payments_oversight
+    status: approved
+    definition: The rail a payment travels on (mobile money, card, internet banking, RTGS, ...).
+    implemented_by: [clickhouse.fact_payment.channel, clickhouse.agg_payment_daily.channel]
+    dq_rules: []
+
+  - id: payment_failure_rate
+    name: Payment failure rate
+    domain: payments_oversight
+    status: draft
+    definition: Share of payment instructions that did not complete. Draft until the switch operator confirms how reversals are counted.
+    formula: count of failed payments / count of all payments
+    implemented_by: [clickhouse.agg_payment_daily.status]
+    dq_rules: []

@@ -1,10 +1,21 @@
 version: 2
+# Reference data maintained in the repository (reviewed through pull requests).
 seeds:
   - name: wb_indicator_map
     description: Our short name for each World Bank indicator, and the range a plausible value falls in.
     config:
+      meta: {domain: macro_statistics, classification: public, origin: imari_repository.seeds}
       column_types:      # declared, never guessed (10 trillion USD doesn't fit an integer)
         indicator_id: text
         short_name: text
         valid_min: double precision
         valid_max: double precision
+  - name: rw_district
+    description: Rwanda's 30 districts and their provinces.
+    config:
+      meta: {domain: payments_oversight, classification: public, origin: imari_repository.seeds}
+    columns:
+      - name: district
+        description: District name.
+      - name: province
+        description: Province (or Kigali City) the district belongs to.

@@ -10,6 +10,7 @@ Run the Imari ingestion pipeline.
   python -m imari.pipeline --step marts       build the certified marts (after quality)
   python -m imari.pipeline --step publish     publish marts + payments to ClickHouse (reconciled)
   python -m imari.pipeline --step benchmark   PostgreSQL vs ClickHouse benchmark
+  python -m imari.pipeline --step governance  harvest the data catalogue + run the governance policy checks
 
 "all" = returns -> worldbank -> transform -> quality -> marts -> publish.
 Each step is idempotent: running it twice gives the same result as running it once.
@@ -20,6 +21,7 @@ import argparse
 import logging
 
 from imari import config, db, transform
+from imari.governance import __main__ as governance
 from imari.olap import benchmark, ch, publish
 from imari.quality import engine as dq_engine
 from imari.quality import profile as dq_profile
@@ -33,6 +35,7 @@ def setup(wh) -> None:
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "001_raw.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "002_quality.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "003_payments.sql")
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "004_governance.sql")
 
 
 def run_worldbank(wh) -> None:
@@ -54,7 +57,7 @@ def run_returns(wh) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Imari ingestion pipeline")
     parser.add_argument("--step", default="all", choices=["all", "worldbank", "returns", "transform", "quality",
-                                                          "profile", "marts", "publish", "benchmark"])
+                                                          "profile", "marts", "publish", "benchmark", "governance"])
     parser.add_argument("--full", action="store_true", help="publish: republish every month, not only changed ones")
     args = parser.parse_args()
     config.setup_logging()
@@ -78,6 +81,9 @@ def main() -> None:
         publish.publish_all(ch.connect(), wh, full=args.full)
     if args.step == "benchmark":
         benchmark.run(ch.connect(), wh)
+    # Governance last: it catalogues what the run produced and fails the run if policy is violated.
+    if args.step in ("all", "governance") and not governance.build(wh, governance._clickhouse()):
+        raise SystemExit("governance policy checks failed - see docs/governance/catalog.md")
     log.info("pipeline finished (%s)", args.step)
 
 

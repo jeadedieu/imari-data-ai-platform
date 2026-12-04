@@ -1,0 +1,18 @@
+version: 2
+# Intermediate: shapes the data quality rules and the marts need. Not published.
+models:
+  - name: int_returns_wide
+    description: One row per current return, one column per line item, with the previous month's values alongside.
+    config: {meta: {domain: prudential_supervision, classification: confidential}}
+  - name: int_expected_returns
+    description: Every institution x period that should have a return (drives the completeness rule).
+    config: {meta: {domain: prudential_supervision, classification: internal}}
+  - name: int_current_version_counts
+    description: Number of current versions per institution and period (must be exactly one).
+    config: {meta: {domain: prudential_supervision, classification: internal}}
+  - name: int_wb_coverage
+    description: Latest year with a value, per World Bank indicator and country.
+    config: {meta: {domain: macro_statistics, classification: public}}
+  - name: int_returns_quality_status
+    description: certified, needs_review, rejected or unchecked for every current return, from the latest quality run (fail closed).
+    config: {meta: {domain: prudential_supervision, classification: confidential}}

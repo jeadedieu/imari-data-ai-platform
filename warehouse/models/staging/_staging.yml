@@ -1,13 +1,24 @@
 version: 2
-# Technical integrity tests (dbt). Business rules live in config/dq_rules.yml.
+# Staging: one model per source table - types, names, current versions only.
+# Technical integrity tests (dbt) live here. Business rules live in config/dq_rules.yml.
 models:
   - name: stg_institution
+    description: Supervised institutions with clean types.
+    config: {meta: {domain: prudential_supervision, classification: public}}
     columns:
       - name: institution_id
         data_tests: [unique, not_null]
       - name: institution_code
         data_tests: [unique, not_null]
+  - name: stg_report_item
+    description: Return line items with their category and sign rules.
+    config: {meta: {domain: prudential_supervision, classification: public}}
+  - name: stg_reporting_period
+    description: Reporting periods with their due dates.
+    config: {meta: {domain: prudential_supervision, classification: public}}
   - name: stg_submission
+    description: The current version of each return (superseded versions removed).
+    config: {meta: {domain: prudential_supervision, classification: confidential}}
     columns:
       - name: submission_id
         data_tests: [unique, not_null]
@@ -16,12 +27,16 @@ models:
           - relationships:
               arguments: {to: ref('stg_institution'), field: institution_id}
   - name: stg_submission_line
+    description: Reported figures of current return versions.
+    config: {meta: {domain: prudential_supervision, classification: confidential}}
     columns:
       - name: item_code
         data_tests:
           - relationships:
               arguments: {to: ref('stg_report_item'), field: item_code}
   - name: stg_wb_observation
+    description: World Bank observations with the indicator's short name.
+    config: {meta: {domain: macro_statistics, classification: public}}
     columns:
       - name: indicator
         description: Every loaded indicator must have a short name in the wb_indicator_map seed.

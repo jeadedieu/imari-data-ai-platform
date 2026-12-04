@@ -1,0 +1,44 @@
+# Data classification scheme: how sensitive is the data, and how must it be handled?
+#
+# Classification is set on each table (the default for its columns) and can be raised or
+# lowered on individual columns. The handling rules below are ENFORCED, not just documented:
+#   * allowed_platforms - checked by policy check GOV-06 (e.g. restricted data never reaches
+#                         the analytics platform)
+#   * api_access        - enforced by the secure API in Phase 5
+#
+# Order matters: from least to most sensitive.
+
+levels:
+  public:
+    description: Can be published without harm (licensed institutions, World Bank indicators).
+    examples: [list of licensed institutions, macroeconomic indicators]
+    allowed_platforms: [warehouse, analytics]
+    api_access: any authenticated user
+    masking: none
+
+  internal:
+    description: For staff use. Aggregated statistics not yet released, operational metadata.
+    examples: [daily payment volumes by channel, data quality scores, publication logs]
+    allowed_platforms: [warehouse, analytics]
+    api_access: any authenticated user
+    masking: none
+
+  confidential:
+    description: >
+      Supervisory data on individual institutions, and pseudonymised personal data. Disclosure could
+      harm an institution or allow re-identification of a person. Need-to-know access only.
+    examples: [an institution's NPL ratio, a bank's monthly return, pseudonymised payer identifiers]
+    allowed_platforms: [warehouse, analytics]
+    api_access: analyst or supervisor role, every request logged
+    masking: pseudonymise personal identifiers before they leave the warehouse
+
+  restricted:
+    description: >
+      Directly identifying personal data (payer identifiers as received from the switch). Personal
+      data under Rwanda's Law N° 058/2021 on the protection of personal data and privacy.
+    examples: [raw payer identifiers]
+    allowed_platforms: [warehouse]
+    api_access: never exposed through the API
+    masking: must be pseudonymised (keyed hash) before any use outside the warehouse
+
+default_retention_years: 10

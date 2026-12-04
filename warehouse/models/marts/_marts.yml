@@ -1,23 +1,89 @@
 version: 2
+# Marts: certified, business-ready tables, published to ClickHouse.
+# Every column is described and classified (policy checks GOV-02, GOV-03); the business meaning
+# of the key columns is in the glossary (config/governance/glossary.yml).
 models:
   - name: dim_institution
     description: One row per supervised institution.
+    config: {meta: {domain: prudential_supervision, classification: public}}
     columns:
       - name: institution_code
+        description: Stable code of the institution (B = bank, M = microfinance).
         data_tests: [unique, not_null]
+      - name: institution_name
+        description: Registered name.
+      - name: institution_type
+        description: bank or microfinance.
+      - name: licensed_on
+        description: Date the licence was granted.
+      - name: is_active
+        description: Whether the institution currently holds a licence.
+
   - name: fct_prudential_monthly
     description: >
-      Monthly prudential indicators per institution. Only returns that passed every critical
-      data quality rule are included (quality_status = certified or needs_review).
+      Monthly prudential indicators per institution. Only returns that the latest data quality run
+      checked and that passed every critical rule are included (quality_status = certified or needs_review).
+    config: {meta: {domain: prudential_supervision, classification: confidential}}
     columns:
-      - name: quality_status
-        data_tests:
-          - accepted_values:
-              arguments: {values: [certified, needs_review]}
+      - name: institution_code
+        description: The reporting institution.
+      - name: period_start
+        description: First day of the reporting month.
+      - name: total_assets
+        description: Total assets, RWF.
+      - name: total_loans
+        description: Gross loans, RWF.
+      - name: npl
+        description: Non-performing loans, RWF.
+      - name: liquid_assets
+        description: Liquid assets, RWF.
+      - name: total_deposits
+        description: Customer deposits, RWF.
+      - name: total_liabilities
+        description: Total liabilities, RWF.
+      - name: total_equity
+        description: Total equity, RWF.
+      - name: tier1_capital
+        description: Tier 1 (core) capital, RWF.
+      - name: risk_weighted_assets
+        description: Risk-weighted assets, RWF.
+      - name: net_income
+        description: Net income for the month, RWF (may be negative).
       - name: npl_ratio
         description: Non-performing loans / gross loans.
         data_tests:
           - value_between:
               arguments: {min_value: 0, max_value: 1}
+      - name: tier1_capital_ratio
+        description: Tier 1 capital / risk-weighted assets.
+      - name: liquid_assets_ratio
+        description: Liquid assets / total assets.
+      - name: loan_to_deposit_ratio
+        description: Gross loans / deposits.
+      - name: return_on_assets_monthly
+        description: Net income / total assets, for the month (not annualised).
+      - name: quality_status
+        description: certified (passed every rule) or needs_review (passed critical rules, has warnings).
+        config: {meta: {classification: internal}}
+        data_tests:
+          - accepted_values:
+              arguments: {values: [certified, needs_review]}
+      - name: submission_id
+        description: The return version the figures come from (traceability back to the source).
+
   - name: fct_macro_indicator
     description: Annual World Bank indicators for Rwanda and its East African peers.
+    config: {meta: {domain: macro_statistics, classification: public}}
+    columns:
+      - name: indicator
+        description: Short indicator name (from the wb_indicator_map seed).
+      - name: indicator_id
+        description: World Bank indicator code.
+      - name: country_iso3
+        description: ISO 3166 alpha-3 country code.
+      - name: country_name
+        description: Country name.
+      - name: year
+        description: Calendar year.
+      - name: value
+        description: Published value (unpublished years are excluded).

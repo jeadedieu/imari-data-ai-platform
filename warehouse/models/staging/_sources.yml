@@ -1,4 +1,9 @@
 version: 2
+# Raw layer: data as received from each source system, plus load metadata (_source, _loaded_at).
+# Governance metadata (config.meta) is harvested into the data catalogue:
+#   domain          - accountable domain (owner and steward come from config/governance/domains.yml)
+#   classification  - default for every column; columns can override it
+#   origin          - the external system and table the data is extracted from (start of lineage)
 sources:
   - name: raw
     schema: raw
@@ -8,10 +13,35 @@ sources:
       error_after: {count: 7, period: day}
     tables:
       - name: returns_institution
+        description: Supervised institutions, copied in full from the returns system on every load.
+        config: {meta: {domain: prudential_supervision, classification: public, origin: returns_db.institution}}
       - name: returns_report_item
+        description: The line items a prudential return must contain (reference data).
+        config: {meta: {domain: prudential_supervision, classification: public, origin: returns_db.report_item}}
       - name: returns_reporting_period
+        description: Reporting periods and their due dates.
+        config: {meta: {domain: prudential_supervision, classification: public, origin: returns_db.reporting_period}}
       - name: returns_submission
+        description: Every version of every return submitted (header). Loaded incrementally by updated_at watermark.
+        config: {meta: {domain: prudential_supervision, classification: confidential, origin: returns_db.submission}}
       - name: returns_submission_line
+        description: The reported figures, one row per return version and line item.
+        config: {meta: {domain: prudential_supervision, classification: confidential, origin: returns_db.submission_line}}
       - name: returns_submission_event
+        description: Audit trail of submissions, resubmissions and rejections. Loaded incrementally by event id.
+        config: {meta: {domain: prudential_supervision, classification: confidential, origin: returns_db.submission_event}}
       - name: wb_indicator
+        description: World Bank indicator definitions.
+        config: {meta: {domain: macro_statistics, classification: public, origin: worldbank_api.indicator}}
       - name: wb_observation
+        description: Annual World Bank indicator values; revisions are upserted.
+        config: {meta: {domain: macro_statistics, classification: public, origin: worldbank_api.observation}}
+      - name: payment_transaction
+        description: Every payment routed through the national switch, as delivered (about 3 million rows).
+        config: {meta: {domain: payments_oversight, classification: confidential, origin: payment_switch.transaction_feed}}
+        columns:
+          - name: payer_id
+            description: Payer identifier as received from the switch. Directly identifying personal data.
+            config: {meta: {classification: restricted}}
+          - name: amount_rwf
+            description: Payment amount in Rwandan francs.

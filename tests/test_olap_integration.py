@@ -1,12 +1,7 @@
 """
-ClickHouse publishing, tested against a real ClickHouse engine:
-  * a running server if CLICKHOUSE_DB ends in "_test" (e.g. your Docker ClickHouse), or
-  * the in-process engine (chdb) where it is installed (Linux/macOS, and CI).
-Both go through the same driver (clickhouse-connect) and the same imari.olap.ch wrapper.
-Also needs the PostgreSQL *_test warehouse; skipped otherwise.
+ClickHouse publishing, tested against a real ClickHouse engine (see the clickhouse fixture
+in conftest.py). Also needs the PostgreSQL *_test warehouse; skipped otherwise.
 """
-import os
-import tempfile
 from datetime import date
 
 import pytest
@@ -15,23 +10,14 @@ from sqlalchemy import text
 from imari import config, db
 from imari.olap import publish
 from simulator import payments as sim
+from tests.conftest import fresh_clickhouse
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture(scope="module")
-def ch():
-    if config.CLICKHOUSE_DB.endswith("_test") and os.environ.get("CLICKHOUSE_TEST_SERVER"):
-        from imari.olap.ch import connect
-        client = connect()
-        client.command(f"DROP DATABASE IF EXISTS {config.CLICKHOUSE_DB}")
-        return client
-    try:
-        import chdb  # noqa: F401
-    except ImportError:
-        pytest.skip("no ClickHouse available (set CLICKHOUSE_TEST_SERVER=1 and CLICKHOUSE_DB=analytics_test)")
-    from imari.olap.ch import connect_embedded
-    return connect_embedded(tempfile.mkdtemp())
+def ch(clickhouse):
+    return fresh_clickhouse(clickhouse)
 
 
 @pytest.fixture(scope="module")
@@ -96,3 +82,32 @@ def test_full_republish_does_not_double_count_the_summary(ch, wh):
 def test_publish_log_records_every_month(ch, wh):
     log = ch.query_df(f"SELECT reconciled FROM {publish.DB}.publish_log")
     assert len(log) >= 3 and log.reconciled.all()
+
+
+def test_payer_ids_are_pseudonymised_consistently(ch, wh):
+    """Raw ids never reach ClickHouse, the same payer always gets the same pseudonym (across
+    months), and counting distinct payers gives exactly the same answer as on the raw ids."""
+    with wh.connect() as c:
+        pg = c.execute(text("SELECT count(DISTINCT payer_id), max(payer_id) FROM raw.payment_transaction")).one()
+    df = ch.query_df(f"SELECT uniqExact(payer_id) AS n, min(payer_id) AS lo FROM {publish.DB}.fact_payment")
+    assert int(df.n.iloc[0]) == pg[0]                 # no collisions
+    assert int(df.lo.iloc[0]) > pg[1]                 # no raw id survived
+    again = ch.query_df(f"SELECT count() AS n FROM (SELECT payer_id FROM {publish.DB}.fact_payment "
+                        f"GROUP BY payer_id HAVING uniqExact(toYYYYMM(txn_date)) > 1)")
+    assert int(again.n.iloc[0]) > 0                   # repeat payers keep their pseudonym across months
+
+
+def test_old_schema_is_migrated_and_flagged_for_republishing(ch, wh):
+    fresh_clickhouse(ch)
+    ch.command(f"CREATE DATABASE {publish.DB}")
+    old_ddl = (config.SQL_DIR / "clickhouse" / "001_analytics.sql").read_text(encoding="utf-8")
+    old_ddl = old_ddl.replace("payer_id           UInt64,", "payer_id           UInt32,")
+    for stmt in old_ddl.replace("{db}", publish.DB).split("\n;"):
+        body = "\n".join(ln for ln in stmt.splitlines() if not ln.strip().startswith("--")).strip()
+        if body:
+            ch.command(body)
+    assert publish.ensure_schema(ch) is True          # UInt32 found: republish everything
+    assert publish.ensure_schema(ch) is False         # already migrated: nothing to do
+    t = ch.query_df(f"SELECT type FROM system.columns WHERE database = '{publish.DB}' "
+                    f"AND table = 'fact_payment' AND name = 'payer_id'")
+    assert t.type.iloc[0] == "UInt64"

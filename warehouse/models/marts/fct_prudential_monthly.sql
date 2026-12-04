@@ -1,6 +1,6 @@
 -- Monthly prudential indicators per institution (a periodic snapshot fact).
--- REJECTED returns (any critical data quality failure) never reach this table:
--- only 'certified' and 'needs_review' returns are published.
+-- Only returns the latest quality run CHECKED and passed are published: an allow-list
+-- (certified, needs_review), never a deny-list, so a new or unexpected status stays out.
 select
     w.institution_code,
     w.period_start,
@@ -23,4 +23,4 @@ select
     w.submission_id
 from {{ ref('int_returns_wide') }} w
 join {{ ref('int_returns_quality_status') }} q using (institution_code, period_start)
-where q.quality_status <> 'rejected'
+where q.quality_status in ('certified', 'needs_review')

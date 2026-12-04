@@ -1,0 +1,41 @@
+# Data domains and the people accountable for them (DAMA-DMBOK roles).
+#
+#   owner     - ACCOUNTABLE for the data: approves definitions, access and quality thresholds.
+#               A business role, never IT.
+#   steward   - RESPONSIBLE day to day: maintains definitions and rules, triages quality issues,
+#               answers "what does this field mean?".
+#   custodian - operates the platforms that hold the data (security, backup, pipelines).
+#
+# Roles, not names: people change, roles don't. Every asset in the catalogue belongs to exactly
+# one domain, so every table has an accountable owner (policy check GOV-01).
+
+council:
+  name: Data Governance Council
+  chair: Chief Data Officer
+  members: [Director of Banking Supervision, Director of Statistics, Director of Payment Systems,
+            Head of Information Security, Data Protection Officer]
+  meets: monthly
+  decides: policy changes, classification disputes, quality thresholds, escalated issues
+
+custodian: Data Engineering Team
+
+domains:
+  prudential_supervision:
+    description: Monthly prudential returns submitted by supervised institutions, and the indicators derived from them.
+    owner: Director of Banking Supervision
+    steward: Prudential Returns Data Steward
+
+  macro_statistics:
+    description: Macroeconomic indicators for Rwanda and its East African peers.
+    owner: Director of Statistics
+    steward: Macro Statistics Data Steward
+
+  payments_oversight:
+    description: Transactions routed through the national payment switch.
+    owner: Director of Payment Systems
+    steward: Payments Data Steward
+
+  data_management:
+    description: Metadata the platform produces about itself (quality results, catalogue, publication logs).
+    owner: Chief Data Officer
+    steward: Data Governance Officer

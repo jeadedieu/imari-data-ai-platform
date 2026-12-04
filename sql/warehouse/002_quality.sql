@@ -27,6 +27,14 @@ CREATE TABLE IF NOT EXISTS meta.dq_run (
     rules_errored   integer
 );
 
+-- Exactly which return versions a run checked. Certification needs this EVIDENCE: a return
+-- that no run has checked is "unchecked", never "certified" (fail closed, not open).
+CREATE TABLE IF NOT EXISTS meta.dq_run_scope (
+    run_id          bigint NOT NULL REFERENCES meta.dq_run (run_id) ON DELETE CASCADE,
+    submission_id   bigint NOT NULL,
+    PRIMARY KEY (run_id, submission_id)
+);
+
 CREATE TABLE IF NOT EXISTS meta.dq_result (
     run_id          bigint NOT NULL REFERENCES meta.dq_run (run_id) ON DELETE CASCADE,
     rule_id         text NOT NULL REFERENCES meta.dq_rule (rule_id),

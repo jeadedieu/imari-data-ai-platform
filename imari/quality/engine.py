@@ -99,6 +99,16 @@ def run(engine: Engine, rules: list[Rule] | None = None) -> int:
     sync_registry(engine, rules)
     with engine.begin() as conn:
         run_id = conn.execute(text("INSERT INTO meta.dq_run DEFAULT VALUES RETURNING run_id")).scalar_one()
+    try:
+        # Record WHICH returns this run checks: certification is based on this evidence.
+        with engine.begin() as conn:
+            n = conn.execute(text("INSERT INTO meta.dq_run_scope (run_id, submission_id) "
+                                  "SELECT :run, submission_id FROM intermediate.int_returns_wide"),
+                             {"run": run_id}).rowcount
+        log.info("data quality run %d checks %d current returns", run_id, n)
+    except Exception as exc:  # noqa: BLE001 - no scope = every return stays unchecked (fail closed)
+        log.error("could not record the run's scope (%s): no return can be certified by this run",
+                  str(getattr(exc, "orig", exc)).splitlines()[0][:200])
 
     errored = 0
     for r in rules:
