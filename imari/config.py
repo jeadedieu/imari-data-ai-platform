@@ -25,6 +25,13 @@ WAREHOUSE_DB_NAME = os.environ.get("WAREHOUSE_DB_NAME", "imari")  # the warehous
 
 WORLD_BANK_API_URL = os.environ.get("WORLD_BANK_API_URL", "https://api.worldbank.org/v2")
 
+# ClickHouse (analytics / OLAP). Empty host = skip the ClickHouse steps.
+CLICKHOUSE_HOST = os.environ.get("CLICKHOUSE_HOST", "localhost")
+CLICKHOUSE_PORT = int(os.environ.get("CLICKHOUSE_PORT", "8123"))
+CLICKHOUSE_USER = os.environ.get("CLICKHOUSE_USER", "imari")
+CLICKHOUSE_PASSWORD = os.environ.get("CLICKHOUSE_PASSWORD", "imari")
+CLICKHOUSE_DB = os.environ.get("CLICKHOUSE_DB", "analytics")
+
 
 def db_url(database: str) -> str:
     return f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{database}"

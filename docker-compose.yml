@@ -5,7 +5,10 @@
 #                imari    - the data warehouse (raw, staging, marts... + vectors for RAG later)
 #              -> localhost:5434  (5434 so it never clashes with Karoo's 5433)
 #
-# More services (ClickHouse, the API, Airflow) are added in later phases.
+#   clickhouse ClickHouse 26.8 LTS: the analytics (OLAP) database
+#              -> HTTP on localhost:8123  (play UI: http://localhost:8123/play)
+#
+# More services (the API, Airflow) are added in later phases.
 # LOCAL DEVELOPMENT ONLY: simple passwords.
 
 services:
@@ -26,5 +29,25 @@ services:
       retries: 10
     restart: unless-stopped
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment:
+      CLICKHOUSE_USER: imari
+      CLICKHOUSE_PASSWORD: imari
+      CLICKHOUSE_DB: analytics
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports:
+      - "8123:8123"
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  clickhouse-data:

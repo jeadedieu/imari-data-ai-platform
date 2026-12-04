@@ -17,6 +17,7 @@ jobs:
       DB_PASSWORD: imari
       OLTP_DB_NAME: returns_test
       WAREHOUSE_DB_NAME: imari_test
+      CLICKHOUSE_DB: analytics_test
       PGPASSWORD: imari
     steps:
       - uses: actions/checkout@v4
@@ -35,3 +36,4 @@ jobs:
           python -m imari.pipeline --step returns
           python -m imari.pipeline --step transform
           python -m imari.pipeline --step quality
+          python -m imari.pipeline --step marts

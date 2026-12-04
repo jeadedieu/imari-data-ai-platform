@@ -15,7 +15,7 @@ its sources.
 |---|---|---|
 | 1 | Sources: OLTP returns system + simulator, World Bank API, incremental extraction | ✅ |
 | 2 | Data quality: profiling, business rules, DAMA dimensions, scorecard | ✅ |
-| 3 | ClickHouse analytics layer (OLAP) + OLTP vs OLAP benchmark | ⏳ |
+| 3 | ClickHouse analytics layer (OLAP) + OLTP vs OLAP benchmark | ✅ |
 | 4 | Governance: glossary, catalogue, ownership, classification, lineage | ⏳ |
 | 5 | Secure API serving certified datasets | ⏳ |
 | 6 | RAG over policy documents | ⏳ |
@@ -65,14 +65,40 @@ requirements.md            owner, steward, DAMA                                 
   the rules catch **all** of them and that no critical rule flags a clean return
   (on the full history: 25 of 25 caught, 0 false alarms).
 
+## Phase 3 at a glance: OLTP and OLAP
+
+```
+PostgreSQL (OLTP + governed warehouse)                       ClickHouse 26.8 LTS (OLAP)
+  raw.payment_transaction  (3M rows, row store) ──────────►  fact_payment  (partitioned by month, sorted by date/channel)
+                                                 reconciled       │ materialized view (on every insert)
+                                                 per month        ▼
+  mart.fct_prudential_monthly (certified only) ─── atomic ──►  agg_payment_daily (SummingMergeTree)
+  mart.fct_macro_indicator, mart.dim_institution    swap     fact_prudential_monthly, fact_macro_indicator,
+  reference.rw_district                                       dim_institution, dim_district, dim_date
+```
+
+- **Star schema** in ClickHouse: a transaction fact (payments), a periodic snapshot fact (monthly
+  prudential indicators), an annual fact (macro indicators), and conformed dimensions.
+- **Rejected data never reaches analytics:** the prudential mart publishes only returns that passed
+  every critical data quality rule.
+- **Reconciliation-driven publishing:** row counts and amounts are compared per month between the two
+  databases; only months that differ are republished (drop partition, insert), then checked again, and
+  every result is logged. A month lost in ClickHouse is detected and repaired on the next run.
+- **Atomic swaps** (`EXCHANGE TABLES`) for small tables, so readers never see a half-loaded table.
+- **Benchmark** ([docs/benchmarks/olap_vs_oltp.md](docs/benchmarks/olap_vs_oltp.md)): the same questions on
+  both databases. ClickHouse wins full-scan analytics by an order of magnitude; PostgreSQL wins
+  single-row lookups by primary key, which is why the platform uses both.
+
 ## Run it
 
 ```bash
-docker compose up -d                         # PostgreSQL 16 + pgvector on localhost:5434
+docker compose up -d                         # PostgreSQL 16 + pgvector (5434), ClickHouse 26.8 (8123)
 python -m venv .venv && .venv\Scripts\activate   # (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements-dev.txt
 copy .env.example .env                       # (Linux/macOS: cp)
 python -m simulator.bank_returns             # institutions submit returns up to today
-python -m imari.pipeline                     # load, build (dbt), run quality rules, write the scorecard
+python -m simulator.payments                 # payment switch feed (3M rows; --rows to change)
+python -m imari.pipeline                     # load, build, quality rules, marts, publish to ClickHouse
+python -m imari.pipeline --step benchmark    # PostgreSQL vs ClickHouse
 pytest                                       # unit tests (integration tests need *_test DBs)
 ```

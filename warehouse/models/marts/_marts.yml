@@ -1,0 +1,23 @@
+version: 2
+models:
+  - name: dim_institution
+    description: One row per supervised institution.
+    columns:
+      - name: institution_code
+        data_tests: [unique, not_null]
+  - name: fct_prudential_monthly
+    description: >
+      Monthly prudential indicators per institution. Only returns that passed every critical
+      data quality rule are included (quality_status = certified or needs_review).
+    columns:
+      - name: quality_status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [certified, needs_review]}
+      - name: npl_ratio
+        description: Non-performing loans / gross loans.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+  - name: fct_macro_indicator
+    description: Annual World Bank indicators for Rwanda and its East African peers.

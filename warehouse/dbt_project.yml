@@ -18,6 +18,9 @@ models:
     intermediate:    # shapes the quality rules and later marts need
       +schema: intermediate
       +materialized: view
+    marts:           # certified, business-ready tables; published to ClickHouse
+      +schema: mart
+      +materialized: table
 seeds:
   imari:
     +schema: reference

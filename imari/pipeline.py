@@ -7,8 +7,11 @@ Run the Imari ingestion pipeline.
   python -m imari.pipeline --step transform   dbt build (models + technical tests)
   python -m imari.pipeline --step quality     run the data quality rules + write the scorecard
   python -m imari.pipeline --step profile     profile the main tables
+  python -m imari.pipeline --step marts       build the certified marts (after quality)
+  python -m imari.pipeline --step publish     publish marts + payments to ClickHouse (reconciled)
+  python -m imari.pipeline --step benchmark   PostgreSQL vs ClickHouse benchmark
 
-"all" = returns -> worldbank -> transform -> quality.
+"all" = returns -> worldbank -> transform -> quality -> marts -> publish.
 Each step is idempotent: running it twice gives the same result as running it once.
 """
 from __future__ import annotations
@@ -17,6 +20,7 @@ import argparse
 import logging
 
 from imari import config, db, transform
+from imari.olap import benchmark, ch, publish
 from imari.quality import engine as dq_engine
 from imari.quality import profile as dq_profile
 from imari.quality import report as dq_report
@@ -28,6 +32,7 @@ log = logging.getLogger("pipeline")
 def setup(wh) -> None:
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "001_raw.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "002_quality.sql")
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "003_payments.sql")
 
 
 def run_worldbank(wh) -> None:
@@ -48,8 +53,9 @@ def run_returns(wh) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Imari ingestion pipeline")
-    parser.add_argument("--step", choices=["all", "worldbank", "returns", "transform", "quality", "profile"],
-                        default="all")
+    parser.add_argument("--step", default="all", choices=["all", "worldbank", "returns", "transform", "quality",
+                                                          "profile", "marts", "publish", "benchmark"])
+    parser.add_argument("--full", action="store_true", help="publish: republish every month, not only changed ones")
     args = parser.parse_args()
     config.setup_logging()
     wh = db.warehouse_engine()
@@ -58,13 +64,20 @@ def main() -> None:
         run_returns(wh)
     if args.step in ("all", "worldbank"):
         run_worldbank(wh)
-    if args.step in ("all", "transform") and not transform.run_dbt(["build"]):
+    # Marts are built AFTER the quality rules, because they publish only returns that passed.
+    if args.step in ("all", "transform") and not transform.run_dbt(["build", "--exclude", "marts"]):
         raise SystemExit("dbt build failed - fix it before running the quality rules")
     if args.step in ("all", "quality"):
         dq_engine.run(wh)
         dq_report.build(wh)
     if args.step == "profile":
         dq_profile.run(wh)
+    if args.step in ("all", "marts") and not transform.run_dbt(["build", "--select", "marts"]):
+        raise SystemExit("building the marts failed")
+    if args.step in ("all", "publish"):
+        publish.publish_all(ch.connect(), wh, full=args.full)
+    if args.step == "benchmark":
+        benchmark.run(ch.connect(), wh)
     log.info("pipeline finished (%s)", args.step)
 
 
