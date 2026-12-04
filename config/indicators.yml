@@ -1,0 +1,13 @@
+# World Bank indicators the platform tracks. Add a line to track a new one.
+# id: World Bank code   short_name: our name for it (used in the warehouse and glossary)
+countries: [RWA, KEN, UGA, TZA, BDI]       # Rwanda and East African peers
+first_year: 2000
+indicators:
+  - {id: FP.CPI.TOTL.ZG,    short_name: inflation_cpi_pct}
+  - {id: NY.GDP.MKTP.KD.ZG, short_name: gdp_growth_pct}
+  - {id: FR.INR.LEND,       short_name: lending_rate_pct}
+  - {id: FR.INR.DPST,       short_name: deposit_rate_pct}
+  - {id: FM.LBL.BMNY.GD.ZS, short_name: broad_money_pct_gdp}
+  - {id: PA.NUS.FCRF,       short_name: exchange_rate_lcu_per_usd}
+  - {id: FI.RES.TOTL.CD,    short_name: total_reserves_usd}
+  - {id: FS.AST.PRVT.GD.ZS, short_name: private_credit_pct_gdp}

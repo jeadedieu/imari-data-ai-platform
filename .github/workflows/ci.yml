@@ -1,0 +1,33 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_USER: imari, POSTGRES_PASSWORD: imari, POSTGRES_DB: imari_test}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U imari" --health-interval 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USER: imari
+      DB_PASSWORD: imari
+      OLTP_DB_NAME: returns_test
+      WAREHOUSE_DB_NAME: imari_test
+      PGPASSWORD: imari
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - name: Create the second test database
+        run: psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns_test"
+      - run: pytest -v
+      - name: "End-to-end: simulate returns and load them"
+        run: |
+          python -m simulator.bank_returns --until 2023-12-31
+          python -m imari.pipeline --step returns

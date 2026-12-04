@@ -1,0 +1,30 @@
+# Imari platform services. Start with:  docker compose up -d
+#
+#   postgres   PostgreSQL 16 + pgvector, holding two databases:
+#                returns  - the banks' reporting system (OLTP, the "source")
+#                imari    - the data warehouse (raw, staging, marts... + vectors for RAG later)
+#              -> localhost:5434  (5434 so it never clashes with Karoo's 5433)
+#
+# More services (ClickHouse, the API, Airflow) are added in later phases.
+# LOCAL DEVELOPMENT ONLY: simple passwords.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: imari
+      POSTGRES_PASSWORD: imari
+      POSTGRES_DB: imari
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro   # runs once, on first start
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "imari"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

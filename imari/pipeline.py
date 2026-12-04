@@ -1,0 +1,56 @@
+"""
+Run the Imari ingestion pipeline.
+
+  python -m imari.pipeline                 all steps
+  python -m imari.pipeline --step returns  only the returns system
+  python -m imari.pipeline --step worldbank
+
+Each step is idempotent: running it twice gives the same result as running it once.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+
+from imari import config, db
+from imari.sources import returns_oltp, worldbank
+
+log = logging.getLogger("pipeline")
+
+
+def setup(wh) -> None:
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "001_raw.sql")
+
+
+def run_worldbank(wh) -> None:
+    defs, obs = worldbank.extract()
+    db.upsert(wh, defs, "raw.wb_indicator", ["indicator_id"], "worldbank.indicator",
+              newer_when="(raw.wb_indicator.name, raw.wb_indicator.source_note) IS DISTINCT FROM "
+                         "(EXCLUDED.name, EXCLUDED.source_note)")
+    # The World Bank revises past values; re-reading every year and upserting
+    # only changed values captures those revisions without duplicating anything.
+    db.upsert(wh, obs, "raw.wb_observation", ["indicator_id", "country_iso3", "year"], "worldbank.observation",
+              newer_when="(raw.wb_observation.value, raw.wb_observation.obs_status) IS DISTINCT FROM "
+                         "(EXCLUDED.value, EXCLUDED.obs_status)")
+
+
+def run_returns(wh) -> None:
+    returns_oltp.extract_and_load(db.oltp_engine(), wh)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Imari ingestion pipeline")
+    parser.add_argument("--step", choices=["all", "worldbank", "returns"], default="all")
+    args = parser.parse_args()
+    config.setup_logging()
+    wh = db.warehouse_engine()
+    setup(wh)
+    if args.step in ("all", "returns"):
+        run_returns(wh)
+    if args.step in ("all", "worldbank"):
+        run_worldbank(wh)
+    log.info("pipeline finished (%s)", args.step)
+
+
+if __name__ == "__main__":
+    main()
