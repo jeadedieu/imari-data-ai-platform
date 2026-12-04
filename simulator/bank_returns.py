@@ -88,6 +88,7 @@ class Event:
     period: date
     lines: dict[str, float] = field(default_factory=dict)
     by: str = "reporting.officer"
+    issue: str | None = None        # ground truth: the problem planted in THIS version, if any
 
 
 def month_add(d: date, n: int) -> date:
@@ -164,20 +165,20 @@ def build_events(until: date) -> list[Event]:
             at = datetime.combine(day, time(int(rng.integers(8, 18)), int(rng.integers(0, 60))), KIGALI)
 
             if u[1] < ISSUE_RATES["missing"]:
-                pass                                       # this return never arrives
+                events.append(Event(at, code, period, {}, issue="missing"))  # never arrives (not submitted)
             elif u[2] < ISSUE_RATES["rejected_first"]:
                 bad = dict(figures)
                 bad["TOTAL_LOANS"] = -bad["TOTAL_LOANS"]
-                events.append(Event(at, code, period, bad))
+                events.append(Event(at, code, period, bad, issue="rejected_negative"))
                 events.append(Event(at + timedelta(days=int(rng.integers(1, 4))), code, period, figures))
             elif u[3] < ISSUE_RATES["error_corrected"]:
                 kind = ERROR_TYPES[int(rng.integers(len(ERROR_TYPES)))]
-                events.append(Event(at, code, period, corrupt(figures, kind, previous, rng)))
+                events.append(Event(at, code, period, corrupt(figures, kind, previous, rng), issue=kind))
                 events.append(Event(at + timedelta(days=int(rng.integers(2, 12))), code, period, figures,
                                     by="reporting.manager"))
             elif u[4] < ISSUE_RATES["error_kept"]:
                 kind = ERROR_TYPES[int(rng.integers(len(ERROR_TYPES)))]
-                events.append(Event(at, code, period, corrupt(figures, kind, previous, rng)))
+                events.append(Event(at, code, period, corrupt(figures, kind, previous, rng), issue=kind))
             else:
                 events.append(Event(at, code, period, figures))
             previous = figures
@@ -185,6 +186,16 @@ def build_events(until: date) -> list[Event]:
             t += 1
     cutoff = datetime.combine(until, time(23, 59, 59), KIGALI)
     return sorted((e for e in events if e.at <= cutoff), key=lambda e: (e.at, e.code))
+
+
+def planted_issues(until: date) -> dict[tuple[str, date], str]:
+    """Ground truth: the problem left in each return's FINAL version (for testing the rules)."""
+    final: dict[tuple[str, date], Event] = {}
+    for e in build_events(until):
+        if e.issue == "rejected_negative":
+            continue                                        # never saved
+        final[(e.code, e.period)] = e                       # later versions replace earlier ones
+    return {k: e.issue for k, e in final.items() if e.issue}
 
 
 def ensure_reference_data(engine, until: date) -> None:
@@ -220,7 +231,8 @@ def main() -> None:
     with engine.connect() as conn:
         last = conn.execute(text("SELECT max(occurred_at) FROM submission_event")).scalar()
 
-    events = [e for e in build_events(args.until) if last is None or e.at > last]
+    events = [e for e in build_events(args.until)
+              if e.issue != "missing" and (last is None or e.at > last)]
     accepted = rejected = 0
     for e in events:
         try:

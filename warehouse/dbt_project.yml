@@ -1,0 +1,23 @@
+name: imari
+version: "0.2.0"
+profile: imari
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "logs"]
+
+vars:
+  local_timezone: "Africa/Kigali"
+
+models:
+  imari:
+    staging:         # 1:1 with sources: types, names, current versions
+      +schema: staging
+      +materialized: view
+    intermediate:    # shapes the quality rules and later marts need
+      +schema: intermediate
+      +materialized: view
+seeds:
+  imari:
+    +schema: reference

@@ -1,0 +1,9 @@
+version: 2
+sources:
+  - name: meta
+    schema: meta
+    description: Tables written by the pipeline itself (data quality results).
+    tables:
+      - name: dq_run
+      - name: dq_failure
+      - name: dq_rule

@@ -14,7 +14,7 @@ its sources.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Sources: OLTP returns system + simulator, World Bank API, incremental extraction | ✅ |
-| 2 | Data quality: profiling, business rules, DAMA dimensions, scorecard | ⏳ |
+| 2 | Data quality: profiling, business rules, DAMA dimensions, scorecard | ✅ |
 | 3 | ClickHouse analytics layer (OLAP) + OLTP vs OLAP benchmark | ⏳ |
 | 4 | Governance: glossary, catalogue, ownership, classification, lineage | ⏳ |
 | 5 | Secure API serving certified datasets | ⏳ |
@@ -46,6 +46,25 @@ Returns system (OLTP, PostgreSQL "returns")          World Bank Indicators API
 - Each table uses the extraction strategy that fits it: full refresh, timestamp watermark with
   overlap, or a sequence-id watermark for append-only data.
 
+## Phase 2 at a glance: data quality
+
+```
+business requirements  ->  rules registry (YAML)  ->  rules engine  ->  results history  ->  scorecard + verdicts
+docs/data-quality/         config/dq_rules.yml        imari/quality/    meta.dq_*            reports/dq_report.html
+requirements.md            owner, steward, DAMA                                              int_returns_quality_status
+                           dimension, severity                                               (certified / needs_review / rejected)
+```
+
+- **13 rules** across the six DAMA dimensions, each traced to a documented business requirement
+  (a test fails if a rule points to an undocumented requirement).
+- **Two layers of testing:** dbt tests guard technical integrity (keys, relationships); the rules
+  engine checks *business* rules owned by the business, with severity, owner and history.
+- **Every failing record is stored with its key**, so stewards can fix it at the source.
+- **Profiling** (`--step profile`) records nulls, distinct counts, ranges and averages per column.
+- **Testing the tests:** the simulator records every error it plants; an integration test proves
+  the rules catch **all** of them and that no critical rule flags a clean return
+  (on the full history: 25 of 25 caught, 0 false alarms).
+
 ## Run it
 
 ```bash
@@ -54,6 +73,6 @@ python -m venv .venv && .venv\Scripts\activate   # (Linux/macOS: source .venv/bi
 pip install -r requirements-dev.txt
 copy .env.example .env                       # (Linux/macOS: cp)
 python -m simulator.bank_returns             # institutions submit returns up to today
-python -m imari.pipeline                     # load everything into the warehouse
+python -m imari.pipeline                     # load, build (dbt), run quality rules, write the scorecard
 pytest                                       # unit tests (integration tests need *_test DBs)
 ```

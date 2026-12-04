@@ -5,3 +5,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 data/
+reports/
+warehouse/target/
+warehouse/logs/
+warehouse/.user.yml
+logs/
+reports/

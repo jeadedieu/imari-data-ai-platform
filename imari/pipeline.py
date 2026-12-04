@@ -4,7 +4,11 @@ Run the Imari ingestion pipeline.
   python -m imari.pipeline                 all steps
   python -m imari.pipeline --step returns  only the returns system
   python -m imari.pipeline --step worldbank
+  python -m imari.pipeline --step transform   dbt build (models + technical tests)
+  python -m imari.pipeline --step quality     run the data quality rules + write the scorecard
+  python -m imari.pipeline --step profile     profile the main tables
 
+"all" = returns -> worldbank -> transform -> quality.
 Each step is idempotent: running it twice gives the same result as running it once.
 """
 from __future__ import annotations
@@ -12,7 +16,10 @@ from __future__ import annotations
 import argparse
 import logging
 
-from imari import config, db
+from imari import config, db, transform
+from imari.quality import engine as dq_engine
+from imari.quality import profile as dq_profile
+from imari.quality import report as dq_report
 from imari.sources import returns_oltp, worldbank
 
 log = logging.getLogger("pipeline")
@@ -20,6 +27,7 @@ log = logging.getLogger("pipeline")
 
 def setup(wh) -> None:
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "001_raw.sql")
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "002_quality.sql")
 
 
 def run_worldbank(wh) -> None:
@@ -40,7 +48,8 @@ def run_returns(wh) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Imari ingestion pipeline")
-    parser.add_argument("--step", choices=["all", "worldbank", "returns"], default="all")
+    parser.add_argument("--step", choices=["all", "worldbank", "returns", "transform", "quality", "profile"],
+                        default="all")
     args = parser.parse_args()
     config.setup_logging()
     wh = db.warehouse_engine()
@@ -49,6 +58,13 @@ def main() -> None:
         run_returns(wh)
     if args.step in ("all", "worldbank"):
         run_worldbank(wh)
+    if args.step in ("all", "transform") and not transform.run_dbt(["build"]):
+        raise SystemExit("dbt build failed - fix it before running the quality rules")
+    if args.step in ("all", "quality"):
+        dq_engine.run(wh)
+        dq_report.build(wh)
+    if args.step == "profile":
+        dq_profile.run(wh)
     log.info("pipeline finished (%s)", args.step)
 
 

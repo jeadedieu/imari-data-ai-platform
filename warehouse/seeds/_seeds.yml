@@ -1,0 +1,10 @@
+version: 2
+seeds:
+  - name: wb_indicator_map
+    description: Our short name for each World Bank indicator, and the range a plausible value falls in.
+    config:
+      column_types:      # declared, never guessed (10 trillion USD doesn't fit an integer)
+        indicator_id: text
+        short_name: text
+        valid_min: double precision
+        valid_max: double precision

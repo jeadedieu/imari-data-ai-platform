@@ -1,0 +1,9 @@
+indicator_id,short_name,valid_min,valid_max
+FP.CPI.TOTL.ZG,inflation_cpi_pct,-30,200
+NY.GDP.MKTP.KD.ZG,gdp_growth_pct,-50,50
+FR.INR.LEND,lending_rate_pct,0,100
+FR.INR.DPST,deposit_rate_pct,0,100
+FM.LBL.BMNY.GD.ZS,broad_money_pct_gdp,0,500
+PA.NUS.FCRF,exchange_rate_lcu_per_usd,0,100000
+FI.RES.TOTL.CD,total_reserves_usd,0,10000000000000
+FS.AST.PRVT.GD.ZS,private_credit_pct_gdp,0,500

@@ -1,0 +1,13 @@
+# Connection settings come from environment variables (loaded from .env by imari/transform.py).
+imari:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5434') | as_number }}"
+      user: "{{ env_var('DB_USER', 'imari') }}"
+      password: "{{ env_var('DB_PASSWORD', 'imari') }}"
+      dbname: "{{ env_var('WAREHOUSE_DB_NAME', 'imari') }}"
+      schema: analytics
+      threads: 4

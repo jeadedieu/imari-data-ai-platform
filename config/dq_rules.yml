@@ -1,0 +1,184 @@
+# =============================================================================
+# DATA QUALITY RULES REGISTRY
+# Each rule turns a business requirement (docs/data-quality/requirements.md) into a check.
+#
+#   dimension   one of the DAMA data quality dimensions:
+#               Completeness, Validity, Accuracy, Consistency, Timeliness, Uniqueness
+#   severity    critical = the record must not be used (blocks certification)
+#               warning  = usable, but must be reviewed
+#   owner       the business area accountable for the data
+#   steward     the role that investigates and fixes failures
+#   table       the warehouse table or view the rule checks
+#   scope       (optional) which rows the rule applies to
+#   failed_when SQL condition that is TRUE for a failing row
+#   key         columns that identify a failing record
+#   details     extra columns stored with each failure, to help investigation
+# =============================================================================
+rules:
+  # --- Returns system ------------------------------------------------------------
+  - id: RET-001
+    name: Every institution submits every month
+    requirement: REQ-01
+    dimension: Completeness
+    severity: critical
+    owner: Banking Supervision
+    steward: Returns Data Steward
+    table: intermediate.int_expected_returns
+    failed_when: not received
+    key: [institution_code, period_start]
+    details: [due_date]
+
+  - id: RET-002
+    name: All required line items are reported
+    requirement: REQ-03
+    dimension: Completeness
+    severity: critical
+    owner: Statistics
+    steward: Returns Data Steward
+    table: intermediate.int_returns_wide
+    failed_when: items_reported < (select count(*) from staging.stg_report_item where is_required)
+    key: [institution_code, period_start]
+    details: [items_reported]
+
+  - id: RET-003
+    name: Return received by the due date
+    requirement: REQ-02
+    dimension: Timeliness
+    severity: warning
+    owner: Banking Supervision
+    steward: Returns Data Steward
+    table: intermediate.int_returns_wide
+    failed_when: days_late > 0
+    key: [institution_code, period_start]
+    details: [due_date, days_late]
+
+  - id: RET-004
+    name: Balance sheet balances (assets = liabilities + equity)
+    requirement: REQ-04
+    dimension: Consistency
+    severity: critical
+    owner: Statistics
+    steward: Returns Data Steward
+    table: intermediate.int_returns_wide
+    scope: total_assets is not null and total_liabilities is not null and total_equity is not null
+    failed_when: abs(total_assets - total_liabilities - total_equity) > greatest(1, 0.001 * total_assets)
+    key: [institution_code, period_start]
+    details: [total_assets, total_liabilities, total_equity]
+
+  - id: RET-005
+    name: Non-performing loans do not exceed total loans
+    requirement: REQ-05
+    dimension: Validity
+    severity: critical
+    owner: Banking Supervision
+    steward: Credit Risk Analyst
+    table: intermediate.int_returns_wide
+    scope: npl is not null and total_loans is not null
+    failed_when: npl > total_loans
+    key: [institution_code, period_start]
+    details: [npl, total_loans]
+
+  - id: RET-006
+    name: Components do not exceed their totals (catches unit errors)
+    requirement: REQ-06
+    dimension: Accuracy
+    severity: critical
+    owner: Statistics
+    steward: Returns Data Steward
+    table: intermediate.int_returns_wide
+    failed_when: >
+      total_loans > total_assets or liquid_assets > total_assets
+      or total_deposits > total_liabilities
+    key: [institution_code, period_start]
+    details: [total_assets, total_loans, liquid_assets, total_deposits, total_liabilities]
+
+  - id: RET-007
+    name: Total assets change less than 30% month on month
+    requirement: REQ-07
+    dimension: Accuracy
+    severity: warning
+    owner: Banking Supervision
+    steward: Credit Risk Analyst
+    table: intermediate.int_returns_wide
+    scope: prev_total_assets > 0 and prev_period_start = (period_start - interval '1 month')::date
+    failed_when: abs(total_assets / prev_total_assets - 1) > 0.30
+    key: [institution_code, period_start]
+    details: [prev_total_assets, total_assets]
+
+  - id: RET-008
+    name: Return is not a copy of the previous month
+    requirement: REQ-08
+    dimension: Accuracy
+    severity: warning
+    owner: Statistics
+    steward: Returns Data Steward
+    table: intermediate.int_returns_wide
+    scope: prev_period_start = (period_start - interval '1 month')::date
+    failed_when: >
+      total_assets = prev_total_assets and total_loans = prev_total_loans
+      and npl = prev_npl and net_income = prev_net_income
+    key: [institution_code, period_start]
+    details: [total_assets, prev_total_assets]
+
+  - id: RET-009
+    name: Tier 1 capital does not exceed total equity
+    requirement: REQ-09
+    dimension: Consistency
+    severity: warning
+    owner: Banking Supervision
+    steward: Credit Risk Analyst
+    table: intermediate.int_returns_wide
+    scope: tier1_capital is not null and total_equity is not null
+    failed_when: tier1_capital > total_equity
+    key: [institution_code, period_start]
+    details: [tier1_capital, total_equity]
+
+  - id: RET-010
+    name: Exactly one current version per institution and period
+    requirement: REQ-10
+    dimension: Uniqueness
+    severity: critical
+    owner: Data Management Office
+    steward: Data Engineer
+    table: intermediate.int_current_version_counts
+    failed_when: current_versions <> 1
+    key: [institution_code, period_start]
+    details: [current_versions]
+
+  # --- World Bank indicators ---------------------------------------------------------------
+  - id: WB-001
+    name: Indicator values are within plausible ranges
+    requirement: REQ-11
+    dimension: Validity
+    severity: critical
+    owner: Research
+    steward: Research Data Steward
+    table: staging.stg_wb_observation
+    scope: value is not null
+    failed_when: value < valid_min or value > valid_max
+    key: [indicator, country_iso3, year]
+    details: [value, valid_min, valid_max]
+
+  - id: WB-002
+    name: Every indicator has a value from the last three years
+    requirement: REQ-12
+    dimension: Completeness
+    severity: warning
+    owner: Research
+    steward: Research Data Steward
+    table: intermediate.int_wb_coverage
+    failed_when: latest_year_with_value is null or latest_year_with_value < extract(year from current_date) - 3
+    key: [indicator, country_iso3]
+    details: [latest_year_with_value]
+
+  - id: WB-003
+    name: Source updated within the last 400 days
+    requirement: REQ-13
+    dimension: Timeliness
+    severity: warning
+    owner: Research
+    steward: Research Data Steward
+    table: intermediate.int_wb_coverage
+    failed_when: source_last_updated is null or source_last_updated < current_date - 400
+    key: [indicator, country_iso3]
+    details: [source_last_updated]

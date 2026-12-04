@@ -27,7 +27,11 @@ jobs:
       - name: Create the second test database
         run: psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns_test"
       - run: pytest -v
-      - name: "End-to-end: simulate returns and load them"
+      - name: "End-to-end: simulate, load, build, check quality"
+        env: {OLTP_DB_NAME: returns, WAREHOUSE_DB_NAME: imari}
         run: |
+          psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns" -c "CREATE DATABASE imari"
           python -m simulator.bank_returns --until 2023-12-31
           python -m imari.pipeline --step returns
+          python -m imari.pipeline --step transform
+          python -m imari.pipeline --step quality
