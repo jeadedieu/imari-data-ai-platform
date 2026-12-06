@@ -44,6 +44,7 @@ class Asset:
     domain: str | None = None
     classification: str | None = None
     row_count: int | None = None
+    grain: list[str] | None = None
 
 
 @dataclass
@@ -142,7 +143,8 @@ def from_manifest(manifest: dict) -> tuple[Catalog, dict[str, dict[str, dict]]]:
         ids[uid] = asset_id
         meta = _meta(node)
         cat.assets[asset_id] = Asset(asset_id, "warehouse", node["schema"], node["name"],
-                                     node.get("description") or None, meta.get("domain"), meta.get("classification"))
+                                     node.get("description") or None, meta.get("domain"), meta.get("classification"),
+                                     grain=meta.get("grain"))
         declared[asset_id] = node.get("columns", {})
         if node["resource_type"] == "seed" and (origin := meta.get("origin")):
             cat.assets.setdefault(origin, Asset(origin, "external", "source", origin,
@@ -268,9 +270,9 @@ def write(wh: Engine, cat: Catalog) -> None:
         conn.execute(text("INSERT INTO meta.data_domain VALUES (:d, :description, :owner, :steward)"),
                      [{"d": d, **v} for d, v in conf["domains"]["domains"].items()])
         conn.execute(text("""INSERT INTO meta.catalog_asset (asset_id, platform, layer, name, description, domain,
-                                                            classification, row_count)
+                                                            classification, row_count, grain)
                              VALUES (:asset_id, :platform, :layer, :name, :description, :domain, :classification,
-                                     :row_count)"""), [vars(a) for a in cat.assets.values()])
+                                     :row_count, :grain)"""), [vars(a) for a in cat.assets.values()])
         conn.execute(text("""INSERT INTO meta.catalog_column VALUES (:asset_id, :column_name, :position, :data_type,
                              :description, :classification, :classification_source, :in_database)"""),
                      [vars(c) for c in cat.columns])

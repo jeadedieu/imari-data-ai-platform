@@ -2,3 +2,4 @@
 pytest
 ruff
 chdb; sys_platform != "win32"     # in-process ClickHouse for tests (not available on Windows)
+httpx                             # FastAPI's TestClient

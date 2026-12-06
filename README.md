@@ -17,7 +17,7 @@ its sources.
 | 2 | Data quality: profiling, business rules, DAMA dimensions, scorecard | ✅ |
 | 3 | ClickHouse analytics layer (OLAP) + OLTP vs OLAP benchmark | ✅ |
 | 4 | Governance: glossary, catalogue, ownership, classification, lineage, policy as code | ✅ |
-| 5 | Secure API serving certified datasets | ⏳ |
+| 5 | Secure API serving certified datasets (roles from the catalogue, audit, OWASP API Top 10) | ✅ |
 | 6 | RAG over policy documents | ⏳ |
 | 7 | AI agent with tools and guardrails | ⏳ |
 | 8 | AI evaluation: accuracy, hallucination rate, latency, cost | ⏳ |
@@ -120,6 +120,25 @@ config/governance/*.yml  ──────────► policy checks GOV-01.
   pseudonymisation, lineage) run at the end of every pipeline run and in CI. Each check is tested against a
   deliberately planted violation.
 
+## Phase 5 at a glance: a secure data API
+
+```
+caller ─► audit middleware ─► token / API key ─► rate limit ─► clearance vs catalogue ─► safe query ─► certified marts
+          (fail closed)        (Argon2id, JWT)                  (dataset, column, row)    (allow-list,     (read-only DB role)
+                                                                                           bound params)
+```
+
+- **Access follows the governance metadata:** a role's clearance is compared with the classification of each
+  dataset and column in the Phase 4 catalogue; columns above the clearance are removed and can't be filtered on;
+  institution users see only their own rows. Reclassifying a column changes the API without changing code.
+- **Authentication done properly:** Argon2id password hashes, no user enumeration, short-lived JWTs with the
+  algorithm pinned, the role re-read on every request; hashed, expiring, revocable API keys for services.
+- **Least privilege:** the API's database role can read the certified marts and the catalogue, and append to
+  the audit log. Nothing else, so even a bug can't reach raw or personal data.
+- **Append-only audit log** of every request, allowed or denied. If it can't be written, the request is refused.
+- **Tested as attacks** ([docs/api.md](docs/api.md)): forged and expired tokens, BOLA, hidden-column leaks,
+  SQL injection, brute force, rate limits, tampering with the audit log, mapped to the OWASP API Top 10 (2023).
+
 ## Run it
 
 ```bash
@@ -132,5 +151,7 @@ python -m simulator.payments                 # payment switch feed (3M rows; --r
 python -m imari.pipeline                     # load, build, quality, marts, publish, governance checks
 python -m imari.pipeline --step benchmark    # PostgreSQL vs ClickHouse
 python -m imari.governance impact raw.returns_submission_line   # what a change would affect
+python -m imari.api.admin demo               # demo API users (one per role)
+python -m imari.api                          # data API at http://127.0.0.1:8000/docs
 pytest                                       # unit tests (integration tests need *_test DBs)
 ```

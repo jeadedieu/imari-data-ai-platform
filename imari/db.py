@@ -21,6 +21,12 @@ def warehouse_engine() -> Engine:
     return create_engine(config.db_url(config.WAREHOUSE_DB_NAME))
 
 
+def api_engine() -> Engine:
+    """The data API's connection: the least-privilege imari_api role, not the pipeline's owner role."""
+    return create_engine(config.db_url(config.WAREHOUSE_DB_NAME, config.API_DB_USER, config.API_DB_PASSWORD),
+                         pool_pre_ping=True)
+
+
 def run_sql_file(engine: Engine, path: Path) -> None:
     """Run a whole .sql file in one transaction (all statements succeed, or none do)."""
     with engine.begin() as conn:

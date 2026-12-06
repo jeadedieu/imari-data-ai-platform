@@ -47,9 +47,9 @@ catalogued asset inherits its owner and steward from its domain.
 
 | Class | Meaning | Allowed platforms | API access (Phase 5) | Example |
 |---|---|---|---|---|
-| **Public** | No harm if disclosed | warehouse, analytics | any authenticated user | licensed institutions, World Bank data |
-| **Internal** | Staff use, not yet released | warehouse, analytics | any authenticated user | daily payment volumes, quality scores |
-| **Confidential** | Could harm an institution or allow re-identification | warehouse, analytics | analyst or supervisor role, logged | an institution's NPL ratio; pseudonymised payer ids |
+| **Public** | No harm if disclosed | warehouse, analytics | every role | licensed institutions, World Bank data |
+| **Internal** | Staff use, not yet released | warehouse, analytics | viewer, institution, analyst | daily payment volumes, quality scores |
+| **Confidential** | Could harm an institution or allow re-identification | warehouse, analytics | analyst; institution (own rows only); audited | an institution's NPL ratio; pseudonymised payer ids |
 | **Restricted** | Directly identifying personal data | **warehouse only** | never | payer ids as received from the switch |
 
 - Classification is set on each table and inherited by its columns; a column may override it

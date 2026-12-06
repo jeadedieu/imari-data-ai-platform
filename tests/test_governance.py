@@ -69,7 +69,7 @@ def tiny_catalog() -> Catalog:
     cat.assets = {
         "sys.t": Asset("sys.t", "external", "source", "sys.t", "source", "payments_oversight", "confidential"),
         "raw.t": Asset("raw.t", "warehouse", "raw", "t", "raw t", "payments_oversight", "confidential"),
-        "mart.m": Asset("mart.m", "warehouse", "mart", "m", "mart m", "payments_oversight", "internal"),
+        "mart.m": Asset("mart.m", "warehouse", "mart", "m", "mart m", "payments_oversight", "internal", grain=["n"]),
         "clickhouse.m": Asset("clickhouse.m", "analytics", "analytics", "m", "copy", "payments_oversight",
                               "internal"),
     }
@@ -106,6 +106,12 @@ def test_gov02_undocumented_mart_column():
     cat = tiny_catalog()
     cat.columns[1].description = None
     assert failed(cat)["GOV-02"] == ["mart.m.n: no description"]
+
+
+def test_gov02_mart_without_a_grain():
+    cat = tiny_catalog()
+    cat.assets["mart.m"].grain = None
+    assert failed(cat)["GOV-02"] == ["mart.m: no grain declared (the columns that identify one row)"]
 
 
 def test_gov03_unclassified_column():

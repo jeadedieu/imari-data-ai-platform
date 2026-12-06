@@ -1,0 +1,37 @@
+# API access policy: who may see what, through the data API.
+#
+# Access is decided by CLEARANCE, compared with the classification of each dataset and column
+# in the data catalogue (attribute-based access control on top of roles):
+#   * a dataset is visible if the role's clearance >= the dataset's classification
+#   * columns above the clearance are removed from every response
+#   * row_filter restricts rows to the caller's own institution (row-level security)
+# Restricted data is never served: no role has restricted clearance (tested).
+#
+# Separation of duties: the auditor reads the audit log but no confidential data; access is
+# granted by the custodian through the admin command line, never through the API itself.
+
+roles:
+  viewer:
+    description: Staff who need published, non-sensitive data (institution list, macro indicators).
+    clearance: internal
+  institution:
+    description: A supervised institution's own staff. Sees its own confidential figures, nobody else's.
+    clearance: confidential
+    row_filter: institution_code
+  analyst:
+    description: Supervision and research analysts. All certified data up to confidential.
+    clearance: confidential
+  auditor:
+    description: Internal audit and the Data Protection Officer. Reads the audit log; public data only.
+    clearance: public
+    can_read_audit: true
+
+# Every dataset the API serves comes from this catalogue layer: certified marts only.
+served_layers: [mart]
+
+limits:
+  max_page_size: 1000
+  default_page_size: 100
+  requests_per_minute: 60          # per user or API key
+  access_token_minutes: 15
+  api_key_max_days: 365

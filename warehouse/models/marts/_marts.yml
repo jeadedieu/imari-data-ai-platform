@@ -2,10 +2,11 @@ version: 2
 # Marts: certified, business-ready tables, published to ClickHouse.
 # Every column is described and classified (policy checks GOV-02, GOV-03); the business meaning
 # of the key columns is in the glossary (config/governance/glossary.yml).
+# grain = the columns that identify one row: tested for uniqueness, used by the API for stable paging.
 models:
   - name: dim_institution
     description: One row per supervised institution.
-    config: {meta: {domain: prudential_supervision, classification: public}}
+    config: {meta: {domain: prudential_supervision, classification: public, grain: [institution_code]}}
     columns:
       - name: institution_code
         description: Stable code of the institution (B = bank, M = microfinance).
@@ -23,7 +24,11 @@ models:
     description: >
       Monthly prudential indicators per institution. Only returns that the latest data quality run
       checked and that passed every critical rule are included (quality_status = certified or needs_review).
-    config: {meta: {domain: prudential_supervision, classification: confidential}}
+    config: {meta: {domain: prudential_supervision, classification: confidential,
+                     grain: [institution_code, period_start]}}
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [institution_code, period_start]}
     columns:
       - name: institution_code
         description: The reporting institution.
@@ -73,7 +78,10 @@ models:
 
   - name: fct_macro_indicator
     description: Annual World Bank indicators for Rwanda and its East African peers.
-    config: {meta: {domain: macro_statistics, classification: public}}
+    config: {meta: {domain: macro_statistics, classification: public, grain: [indicator_id, country_iso3, year]}}
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [indicator_id, country_iso3, year]}
     columns:
       - name: indicator
         description: Short indicator name (from the wb_indicator_map seed).

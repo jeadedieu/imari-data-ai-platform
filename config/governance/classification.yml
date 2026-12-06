@@ -4,7 +4,7 @@
 # lowered on individual columns. The handling rules below are ENFORCED, not just documented:
 #   * allowed_platforms - checked by policy check GOV-06 (e.g. restricted data never reaches
 #                         the analytics platform)
-#   * api_access        - enforced by the secure API in Phase 5
+#   * api_access        - enforced by the data API through role clearances (config/governance/access.yml)
 #
 # Order matters: from least to most sensitive.
 
@@ -13,14 +13,14 @@ levels:
     description: Can be published without harm (licensed institutions, World Bank indicators).
     examples: [list of licensed institutions, macroeconomic indicators]
     allowed_platforms: [warehouse, analytics]
-    api_access: any authenticated user
+    api_access: every role
     masking: none
 
   internal:
     description: For staff use. Aggregated statistics not yet released, operational metadata.
     examples: [daily payment volumes by channel, data quality scores, publication logs]
     allowed_platforms: [warehouse, analytics]
-    api_access: any authenticated user
+    api_access: viewer, institution (own rows), analyst
     masking: none
 
   confidential:
@@ -29,7 +29,7 @@ levels:
       harm an institution or allow re-identification of a person. Need-to-know access only.
     examples: [an institution's NPL ratio, a bank's monthly return, pseudonymised payer identifiers]
     allowed_platforms: [warehouse, analytics]
-    api_access: analyst or supervisor role, every request logged
+    api_access: analyst; institution for its own rows only; every request audited
     masking: pseudonymise personal identifiers before they leave the warehouse
 
   restricted:

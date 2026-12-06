@@ -39,8 +39,20 @@ DEV_PSEUDONYMISATION_KEY = "dev-only-key-change-me"
 PSEUDONYMISATION_KEY = os.environ.get("PSEUDONYMISATION_KEY", DEV_PSEUDONYMISATION_KEY)
 
 
-def db_url(database: str) -> str:
-    return f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{database}"
+# The data API connects as its own least-privilege role: it can read the certified marts and the
+# catalogue, write the audit log, and nothing else (see imari/api/admin.py:ensure_api_role).
+API_DB_USER = os.environ.get("API_DB_USER", "imari_api")
+DEV_API_DB_PASSWORD = "imari_api_dev"
+API_DB_PASSWORD = os.environ.get("API_DB_PASSWORD", DEV_API_DB_PASSWORD)
+# Signs the API's access tokens. Empty = a random secret per process (tokens die on restart).
+JWT_SECRET = os.environ.get("JWT_SECRET", "")
+
+
+def db_url(database: str, user: str | None = None, password: str | None = None):
+    """Connection URL built from parts, so special characters in passwords are escaped safely."""
+    from sqlalchemy.engine import URL
+    return URL.create("postgresql+psycopg", username=user or DB_USER, password=password or DB_PASSWORD,
+                      host=DB_HOST, port=int(DB_PORT), database=database)
 
 
 def setup_logging(level: int = logging.INFO) -> None:

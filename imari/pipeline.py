@@ -21,6 +21,7 @@ import argparse
 import logging
 
 from imari import config, db, transform
+from imari.api import admin as api_admin
 from imari.governance import __main__ as governance
 from imari.olap import benchmark, ch, publish
 from imari.quality import engine as dq_engine
@@ -36,6 +37,8 @@ def setup(wh) -> None:
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "002_quality.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "003_payments.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "004_governance.sql")
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "005_security.sql")
+    api_admin.ensure_api_role(wh)      # the data API's least-privilege database role
 
 
 def run_worldbank(wh) -> None:

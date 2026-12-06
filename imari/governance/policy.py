@@ -3,7 +3,7 @@ Governance policy as code: the rules of docs/governance/policy.md, checked autom
 every pipeline run. A failed check fails the run, the same way a failed test fails a build.
 
   GOV-01 Ownership        every asset belongs to a known domain (so it has an owner and a steward)
-  GOV-02 Documentation    governed assets and every mart column are described
+  GOV-02 Documentation    governed assets and every mart column are described; marts declare their grain
   GOV-03 Classification   every column of every governed asset has a valid classification
   GOV-04 Metadata drift   documented columns really exist in the database
   GOV-05 Glossary         approved terms point at real columns and real data quality rules
@@ -62,6 +62,11 @@ def check_catalog(cat: Catalog, conf: dict) -> list[CheckResult]:
         if not a.description:
             gov02.fail(f"{a.asset_id}: no description")
         if a.layer == "mart":
+            existing = {c.column_name for c in cat.columns_of(a.asset_id) if c.in_database}
+            if not a.grain:
+                gov02.fail(f"{a.asset_id}: no grain declared (the columns that identify one row)")
+            elif not set(a.grain) <= existing:
+                gov02.fail(f"{a.asset_id}: grain {a.grain} names columns that do not exist")
             for c in cat.columns_of(a.asset_id):
                 if c.in_database and not c.description:
                     gov02.fail(f"{a.asset_id}.{c.column_name}: no description")

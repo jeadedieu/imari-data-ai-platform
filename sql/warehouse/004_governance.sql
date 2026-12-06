@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS meta.catalog_asset (
     row_count       bigint,
     harvested_at    timestamptz NOT NULL DEFAULT now()
 );
+-- Added in Phase 5: the columns that identify one row (marts declare it in dbt meta).
+ALTER TABLE meta.catalog_asset ADD COLUMN IF NOT EXISTS grain text[];
 
 CREATE TABLE IF NOT EXISTS meta.catalog_column (
     asset_id                text NOT NULL REFERENCES meta.catalog_asset (asset_id) ON DELETE CASCADE,
