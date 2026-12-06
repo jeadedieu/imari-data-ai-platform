@@ -123,7 +123,12 @@ def glossary(ctx: Context, args: dict, step: int) -> str:
             FROM meta.glossary_term t LEFT JOIN meta.glossary_term_column g USING (term_id)
             WHERE t.name ILIKE :q OR t.term_id ILIKE :q OR array_to_string(t.synonyms, ' ') ILIKE :q
             GROUP BY t.term_id ORDER BY t.name LIMIT 5"""), {"q": f"%{term.strip()}%"}).mappings().all()
-    return _dump({"terms": [dict(r) for r in rows]} if rows else {"terms": [], "note": f"no term matches {term!r}"})
+    # Only reveal where a term lives if the user may see that dataset: the API answers "not found" for
+    # forbidden datasets, so the glossary must not confirm they exist either (metadata can leak too).
+    visible = {f"mart.{ds.name}." for ds in access.visible_datasets(ctx.principal, ctx.catalog)}
+    terms = [{**dict(r), "columns": [c for c in r["columns"] if any(c.startswith(v) for v in visible)]}
+             for r in rows]
+    return _dump({"terms": terms} if terms else {"terms": [], "note": f"no term matches {term!r}"})
 
 
 TOOLS = {"list_datasets": list_datasets, "run_sql": run_sql, "search_documents": search_documents,

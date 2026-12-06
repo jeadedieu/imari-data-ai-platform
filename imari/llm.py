@@ -19,6 +19,7 @@ import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import requests
 
@@ -37,18 +38,35 @@ class Completion:
     cost_usd: float | None = None      # an estimate; on a subscription plan nothing is billed per call
 
 
+def find_claude() -> str | None:
+    """The Claude Code command: CLAUDE_BIN if set, else PATH, else the native installer's and npm's usual
+    folders (a terminal opened before the installer changed PATH won't have it on PATH yet)."""
+    if config.CLAUDE_BIN:
+        return config.CLAUDE_BIN if Path(config.CLAUDE_BIN).is_file() else None
+    found = shutil.which("claude")                  # finds claude.exe / claude.cmd on Windows too
+    if found:
+        return found
+    home = Path.home()
+    for c in (home / ".local" / "bin" / "claude.exe", home / ".local" / "bin" / "claude",
+              home / "AppData" / "Roaming" / "npm" / "claude.cmd", home / ".npm-global" / "bin" / "claude"):
+        if c.is_file():
+            return str(c)
+    return None
+
+
 class ClaudeCLI:
     name = "claude"
 
     def __init__(self, model: str | None = None, timeout: int = 180):
         self.model = model or config.CLAUDE_MODEL
         self.timeout = timeout
-        self.exe = shutil.which("claude")          # finds claude.exe / claude.cmd on Windows too
+        self.exe = find_claude()
 
     def complete(self, system: str, prompt: str) -> Completion:
         if not self.exe:
-            raise LLMError("the 'claude' command was not found: install Claude Code and log in once with "
-                           "'claude', or set LLM_PROVIDER=ollama or extractive")
+            raise LLMError("the 'claude' command was not found (looked on PATH and in the usual install folders): "
+                           "set CLAUDE_BIN in .env to the full path of claude.exe, or set LLM_PROVIDER=ollama or "
+                           "extractive")
         cmd = [self.exe, "-p", "Answer using only the material provided on standard input.",
                "--output-format", "json", "--model", self.model, "--tools", "", "--max-turns", "1",
                "--system-prompt", system, "--no-session-persistence", "--strict-mcp-config"]

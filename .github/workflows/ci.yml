@@ -30,7 +30,7 @@ jobs:
       - name: Create the second test database
         run: psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns_test"
       - run: pytest -v
-      - name: "End-to-end: simulate, load, build, check quality, enforce governance policy"
+      - name: "End-to-end: simulate, load, build, check quality, evaluate the baseline, enforce governance policy"
         env: {OLTP_DB_NAME: returns, WAREHOUSE_DB_NAME: imari, CLICKHOUSE_HOST: ""}
         run: |
           psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns" -c "CREATE DATABASE imari"
@@ -41,4 +41,5 @@ jobs:
           python -m imari.pipeline --step marts
           python -m imari.pipeline --step rag
           python -m imari.rag eval
+          python -m imari.evaluation run --suite rag --provider extractive --judge none
           python -m imari.pipeline --step governance

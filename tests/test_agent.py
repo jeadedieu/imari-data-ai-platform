@@ -189,6 +189,15 @@ def test_a_refusal_that_slips_in_unsupported_figures_is_withheld(engine):
     assert r.status == "unverified" and "5.83" not in r.answer
 
 
+def test_the_glossary_does_not_reveal_datasets_the_user_cannot_see(engine):
+    # Regression (found with Claude): a viewer learned that mart.fct_prudential_monthly exists.
+    ctx = tools.Context(engine, VIEWER, HASH)
+    viewer = json.loads(tools.glossary(ctx, {"term": "NPL ratio"}, 1))["terms"][0]
+    analyst = json.loads(tools.glossary(tools.Context(engine, ANALYST, HASH), {"term": "NPL ratio"}, 1))["terms"][0]
+    assert viewer["definition"] and viewer["columns"] == []
+    assert "mart.fct_prudential_monthly.npl_ratio" in analyst["columns"]
+
+
 def test_invented_citations_are_withheld_and_unsupported_numbers_flagged(engine):
     r = run(engine, ANALYST, step("run_sql", sql=LIQUIDITY_SQL), final("The ratio is 12.3% [T5]."))
     assert r.status == "unverified" and "12.3" not in r.answer

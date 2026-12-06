@@ -6,7 +6,6 @@ Policy assistant (RAG) tests.
                generation, retrieval quality on the ground-truth set, and the API endpoints.
 """
 import json
-import shutil
 import uuid
 from pathlib import Path
 
@@ -107,7 +106,7 @@ def test_claude_cli_runs_with_no_tools_in_an_empty_folder(monkeypatch):
         seen.update(cmd=cmd, **kw)
         return FakeRun(json.dumps({"result": "20 percent [S1]", "is_error": False, "total_cost_usd": 0.001}))
 
-    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/claude")
+    monkeypatch.setattr(llm, "find_claude", lambda: "/usr/bin/claude")
     monkeypatch.setattr(llm.subprocess, "run", fake_run)
     out = llm.ClaudeCLI(model="haiku").complete("system", "the prompt")
     assert out.text == "20 percent [S1]" and out.model == "claude:haiku"
@@ -117,12 +116,12 @@ def test_claude_cli_runs_with_no_tools_in_an_empty_folder(monkeypatch):
 
 
 def test_claude_cli_errors_are_reported_not_hidden(monkeypatch):
-    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/claude")
+    monkeypatch.setattr(llm, "find_claude", lambda: "/usr/bin/claude")
     monkeypatch.setattr(llm.subprocess, "run", lambda *a, **k: FakeRun(json.dumps(
         {"result": "Not logged in", "is_error": True}), 1))
     with pytest.raises(llm.LLMError, match="Not logged in"):
         llm.ClaudeCLI().complete("s", "p")
-    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(llm, "find_claude", lambda: None)
     with pytest.raises(llm.LLMError, match="not found"):
         llm.ClaudeCLI().complete("s", "p")
 

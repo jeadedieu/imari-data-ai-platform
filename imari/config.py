@@ -65,6 +65,11 @@ RAG_KEYWORD_WEIGHT = float(os.environ.get("RAG_KEYWORD_WEIGHT", "1.0"))
 # or "extractive" (no LLM: quotes the best matching sentences; used in tests and CI).
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "extractive")
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "sonnet")
+# Full path to the Claude Code command, if it is not on PATH (e.g. C:\\Users\\you\\.local\\bin\\claude.exe)
+CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "")
+# The LLM judge in evaluations. Empty = same as CLAUDE_MODEL. A different model than the one being
+# judged reduces self-preference bias (a model tends to rate its own style of answer higher).
+JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2")
 CORPUS_DIR = ROOT / "corpus"

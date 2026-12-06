@@ -20,7 +20,7 @@ its sources.
 | 5 | Secure API serving certified datasets (roles from the catalogue, audit, OWASP API Top 10) | ✅ |
 | 6 | RAG over policy documents (hybrid search, pgvector, checked citations, clearance-filtered) | ✅ |
 | 7 | AI agent: SQL + documents + glossary as tools, guardrails, defence in depth, full trace | ✅ |
-| 8 | AI evaluation: accuracy, hallucination rate, latency, cost | ⏳ |
+| 8 | AI evaluation: rules + LLM judge, hallucination, refusals, leaks, latency, cost, regression history | ✅ |
 | 9 | Orchestration, fine-tuning experiment, documentation | ⏳ |
 
 ## Phase 1 at a glance
@@ -167,6 +167,29 @@ caller ─► audit middleware ─► token / API key ─► rate limit ─► c
 - **Fully traced:** every run and step in `agent.run` / `agent.step`; replay with `python -m imari.agent --trace`.
   Details: [docs/agent.md](docs/agent.md).
 
+## Full test suite (Windows)
+
+Integration tests run only against throwaway `*_test` databases (they are dropped and rebuilt), so they are
+skipped unless you point the tests at them:
+
+```powershell
+$env:OLTP_DB_NAME="returns_test"; $env:WAREHOUSE_DB_NAME="imari_test"
+$env:CLICKHOUSE_TEST_SERVER="1"; $env:CLICKHOUSE_DB="analytics_test"
+python -m pytest -q
+Remove-Item Env:OLTP_DB_NAME, Env:WAREHOUSE_DB_NAME, Env:CLICKHOUSE_TEST_SERVER, Env:CLICKHOUSE_DB
+```
+
+## Phase 8 at a glance: evaluating the AI
+
+- **Two question sets:** 30 for the policy assistant (incl. unanswerable ones) and 13 for the agent, whose
+  expected answers are **computed by reference SQL** on the certified data, plus **leak tests** (a bank asking
+  for another bank's ratio must refuse, and the real value must not appear).
+- **Scored two independent ways:** deterministic rules and an **LLM judge** (reference-based rubric, validated
+  JSON); their agreement (Cohen's kappa) and every disagreement are reported, so the judge itself is checked.
+- **Metrics:** accuracy, hallucination rate, under-/over-refusal, leaks, citation validity, latency p50/p95,
+  cost per answer; compared with a free no-LLM baseline; history kept for regression testing.
+- **Budget-aware:** `--limit`, `--no judge`, and `--resume` after a usage limit. Details: [docs/evaluation.md](docs/evaluation.md).
+
 ## Run it
 
 ```bash
@@ -181,7 +204,8 @@ python -m imari.pipeline --step benchmark    # PostgreSQL vs ClickHouse
 python -m imari.governance impact raw.returns_submission_line   # what a change would affect
 python -m imari.rag ask "What is the minimum liquid assets ratio?" --provider claude
 python -m imari.agent "Which banks were below the 22% liquidity early-warning level in September 2026?" --steps
+python -m imari.evaluation run --suite rag --provider claude --judge claude   # then: report
 python -m imari.api.admin demo               # demo API users (one per role)
 python -m imari.api                          # data API at http://127.0.0.1:8000/docs
-pytest                                       # unit tests (integration tests need *_test DBs)
+pytest                                       # unit tests only; for everything, see "Full test suite" below
 ```
