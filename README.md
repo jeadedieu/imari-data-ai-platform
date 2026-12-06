@@ -21,7 +21,7 @@ its sources.
 | 6 | RAG over policy documents (hybrid search, pgvector, checked citations, clearance-filtered) | ✅ |
 | 7 | AI agent: SQL + documents + glossary as tools, guardrails, defence in depth, full trace | ✅ |
 | 8 | AI evaluation: rules + LLM judge, hallucination, refusals, leaks, latency, cost, regression history | ✅ |
-| 9 | Orchestration (Airflow) ✅ · fine-tuning experiment, final documentation ⏳ | 🔄 |
+| 9 | Orchestration (Airflow) ✅ · LoRA fine-tuning experiment ✅ · final documentation ⏳ | 🔄 |
 
 ## Phase 1 at a glance
 
@@ -202,6 +202,17 @@ Remove-Item Env:OLTP_DB_NAME, Env:WAREHOUSE_DB_NAME, Env:CLICKHOUSE_TEST_SERVER,
   missing return is withheld, everyone else is published, and supervisors get a warning naming the bank and rule.
 - Sensor in reschedule mode, freshness check, alerts in `meta.pipeline_alert` (+ optional webhook), DAG integrity
   tests in real Airflow in their own CI job. Details: [docs/orchestration.md](docs/orchestration.md).
+
+## Phase 9 at a glance: a LoRA fine-tuning experiment
+
+- **Fine-tune behaviour, not facts:** a 1.5B open model (Qwen2.5-1.5B-Instruct) learns to answer only from
+  retrieved sources, cite them, and say NOT_FOUND; facts still come from governed retrieval.
+- **Governed training data:** public documents only (weights can't enforce clearance), one directive held out
+  completely to test transfer, teacher (Claude) answers checked for citations and numbers, near-copies of test
+  questions removed, split by question.
+- **LoRA on a free Colab T4** (~1% of parameters, fp16, loss on answers only); the exact evaluation prompts are
+  recorded locally, answered on Colab, and **replayed through the same evaluation harness**, next to the base
+  model, the no-LLM baseline and Claude. Details: [docs/finetune.md](docs/finetune.md).
 
 ## Run it
 

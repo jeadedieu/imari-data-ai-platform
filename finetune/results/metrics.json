@@ -1,0 +1,89 @@
+{
+  "base model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "method": "LoRA r=16, alpha=32, dropout=0.05, all linear layers",
+  "trainable parameters": "18,464,768 of 1,562,179,072 (1.18%)",
+  "examples (train / val)": "343 / 40",
+  "dropped as too long": {
+    "train": 0,
+    "val": 0
+  },
+  "epochs": 3,
+  "learning rate": 0.0002,
+  "effective batch": 16,
+  "precision": "float16",
+  "train loss (final)": 0.198,
+  "validation loss (best epoch)": 0.2931,
+  "training time (min)": 11.5,
+  "GPU": "Tesla T4",
+  "versions": "torch 2.14.1+cu130, transformers 5.26.0, peft 0.22.0, trl 1.19.0",
+  "loss history": [
+    {
+      "loss": 0.7448,
+      "epoch": 0.2326
+    },
+    {
+      "loss": 0.4213,
+      "epoch": 0.4651
+    },
+    {
+      "loss": 0.3231,
+      "epoch": 0.6977
+    },
+    {
+      "loss": 0.2418,
+      "epoch": 0.9302
+    },
+    {
+      "eval_loss": 0.3026,
+      "epoch": 1.0
+    },
+    {
+      "loss": 0.193,
+      "epoch": 1.1395
+    },
+    {
+      "loss": 0.1112,
+      "epoch": 1.3721
+    },
+    {
+      "loss": 0.1515,
+      "epoch": 1.6047
+    },
+    {
+      "loss": 0.099,
+      "epoch": 1.8372
+    },
+    {
+      "eval_loss": 0.2931,
+      "epoch": 2.0
+    },
+    {
+      "loss": 0.0924,
+      "epoch": 2.0465
+    },
+    {
+      "loss": 0.0515,
+      "epoch": 2.2791
+    },
+    {
+      "loss": 0.0518,
+      "epoch": 2.5116
+    },
+    {
+      "loss": 0.0597,
+      "epoch": 2.7442
+    },
+    {
+      "loss": 0.0468,
+      "epoch": 2.9767
+    },
+    {
+      "eval_loss": 0.3052,
+      "epoch": 3.0
+    },
+    {
+      "eval_loss": 0.2931,
+      "epoch": 3.0
+    }
+  ]
+}

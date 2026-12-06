@@ -1,0 +1,6 @@
+# Versions tested with the Imari scripts. Colab's preinstalled PyTorch (with CUDA) is kept.
+transformers==5.26.0
+peft==0.22.0
+trl==1.19.0
+datasets==5.2.0
+accelerate==1.16.0

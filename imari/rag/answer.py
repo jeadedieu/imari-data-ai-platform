@@ -44,6 +44,7 @@ class Answer:
     model: str = "extractive"
     latency_ms: float = 0.0
     cost_usd: float | None = None
+    raw: str = ""                      # the model's own output, before the checks (kept for evaluation)
 
 
 def build_prompt(question: str, hits: list[search_mod.Hit]) -> str:
@@ -91,10 +92,11 @@ def ask(engine: Engine, question: str, levels: list[str], k: int = 5, provider: 
     else:
         done = model.complete(SYSTEM, build_prompt(question, hits))
         out, name, cost = done.text.strip(), done.model, done.cost_usd
+    raw = out
     grounded, citations = check(out, hits)
     if not grounded:
         out = ("I could not find this in the policy documents available to you."
                if out == NOT_FOUND or not citations else
                "The answer could not be verified against the sources, so it is not shown. "
                "Please read the passages listed below.")
-    return Answer(question, out, grounded, citations, hits, name, (time.perf_counter() - started) * 1000, cost)
+    return Answer(question, out, grounded, citations, hits, name, (time.perf_counter() - started) * 1000, cost, raw)

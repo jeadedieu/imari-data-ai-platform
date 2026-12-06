@@ -11,7 +11,7 @@ Two DAGs run the platform on a schedule (Apache Airflow 3.4, in Docker):
 
 ```powershell
 docker compose --profile airflow up -d --build     # first build: a few minutes
-# open http://localhost:8080  (local only: no login)
+# open http://localhost:8080  (local only: no login; another port: AIRFLOW_PORT=8081 in .env)
 ```
 
 DAGs start **paused**. To try the monthly DAG: unpause it, then *Trigger* with params

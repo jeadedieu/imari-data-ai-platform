@@ -24,7 +24,8 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--suite", choices=["rag", "agent", "all"], default="all")
-    r.add_argument("--provider", choices=["claude", "ollama", "extractive"], default="claude")
+    r.add_argument("--provider", choices=["claude", "ollama", "extractive", "replay"], default="claude")
+    r.add_argument("--predictions", metavar="JSONL", help="replay: answers generated elsewhere (see imari.finetune)")
     r.add_argument("--judge", choices=["claude", "ollama", "none"], default="claude")
     r.add_argument("--limit", type=int, help="at most N questions per suite")
     r.add_argument("--resume", metavar="RUN_ID", help="continue an interrupted run with its original settings")
@@ -47,8 +48,14 @@ def main() -> None:
         if "claude" in (provider, judge) and llm.find_claude() is None:
             raise SystemExit("the 'claude' command was not found: set CLAUDE_BIN in .env to the full path of "
                              "claude.exe (see .env.example), then run again. Nothing was recorded.")
+        model = None
+        if provider == "replay":
+            if not args.predictions:
+                raise SystemExit("--provider replay needs --predictions <file.jsonl>")
+            from imari.finetune.replay import ReplayModel
+            model, suites = ReplayModel(args.predictions), [s for s in suites if s == "rag"]
         run_id = harness.run(wh, db.api_engine(), suites, provider, None if judge == "none" else judge,
-                             limit=args.limit, resume=args.resume)
+                             limit=args.limit, resume=args.resume, model=model)
         print(f"\nrun {run_id}\nreport: {report.write(wh, run_id)}")
     else:
         print(report.write(wh, args.run))

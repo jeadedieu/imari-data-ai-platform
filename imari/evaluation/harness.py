@@ -80,7 +80,7 @@ def run_rag(item: Item, wh: Engine, model, embedder) -> dict:
             "citations_valid": {"answered": True, "withheld": False}.get(outcome),
             "latency_ms": a.latency_ms, "cost_usd": a.cost_usd or 0.0,
             "evidence": "\n\n".join(f"[S{i}] {h.citation}: {h.content}" for i, h in enumerate(a.sources, 1)),
-            "details": {"model": a.model, "cited_docs": sorted(cited_docs),
+            "details": {"model": a.model, "raw_answer": a.raw[:2000], "cited_docs": sorted(cited_docs),
                         "cited_expected_doc": (want["doc"] in cited_docs) if isinstance(want, dict) else None}}
 
 

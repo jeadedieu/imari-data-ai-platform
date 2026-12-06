@@ -44,6 +44,8 @@ jobs:
           python -m imari.evaluation run --suite rag --provider extractive --judge none
           python -m imari.ops quality-gate --period 2023-10
           python -m imari.ops freshness
+          python -m imari.finetune build --teacher template
+          python -m imari.finetune pack
           python -m imari.pipeline --step governance
 
   airflow:

@@ -10,3 +10,7 @@ warehouse/target/
 warehouse/logs/
 warehouse/.user.yml
 logs/
+
+# Fine-tuning: the upload pack and the downloaded adapter are rebuilt / large
+finetune/*.zip
+finetune/results/adapter/
