@@ -47,7 +47,8 @@ def ensure_api_role(engine: Engine) -> None:
             END $$""",
         f"ALTER ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{pw}'",
         f"GRANT CONNECT ON DATABASE {database} TO {role}",
-        f"GRANT USAGE ON SCHEMA mart, meta, security TO {role}",
+        f"GRANT USAGE ON SCHEMA mart, meta, security, rag TO {role}",
+        f"GRANT SELECT ON rag.document, rag.chunk TO {role}",
         f"GRANT SELECT ON ALL TABLES IN SCHEMA mart TO {role}",
         # dbt recreates the marts on every build; tables created later get the grant automatically
         f"ALTER DEFAULT PRIVILEGES IN SCHEMA mart GRANT SELECT ON TABLES TO {role}",

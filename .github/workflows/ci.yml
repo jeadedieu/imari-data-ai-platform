@@ -6,7 +6,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16     # PostgreSQL 16 + pgvector, as in docker-compose
         env: {POSTGRES_USER: imari, POSTGRES_PASSWORD: imari, POSTGRES_DB: imari_test}
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U imari" --health-interval 5s --health-retries 10
@@ -18,6 +18,8 @@ jobs:
       OLTP_DB_NAME: returns_test
       WAREHOUSE_DB_NAME: imari_test
       CLICKHOUSE_DB: analytics_test
+      EMBEDDER: hashing                  # no model download in CI
+      LLM_PROVIDER: extractive
       PGPASSWORD: imari
     steps:
       - uses: actions/checkout@v4
@@ -37,4 +39,6 @@ jobs:
           python -m imari.pipeline --step transform
           python -m imari.pipeline --step quality
           python -m imari.pipeline --step marts
+          python -m imari.pipeline --step rag
+          python -m imari.rag eval
           python -m imari.pipeline --step governance

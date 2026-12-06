@@ -20,19 +20,21 @@ import uuid
 from collections.abc import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from starlette.concurrency import run_in_threadpool
 
 from imari import db
+from imari import llm as llm_mod
 from imari.api import access, auth, query
 from imari.api.access import Principal
 from imari.api.ratelimit import RateLimiter
 
 log = logging.getLogger("api")
-NOT_AUDITED = {"/health", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+NOT_AUDITED = {"/", "/health", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -50,9 +52,14 @@ def write_audit(engine: Engine, record: dict) -> None:
                     :classification, :rows_returned, :duration_ms, :client_ip)"""), record)
 
 
+class Question(BaseModel):
+    question: str = Field(min_length=3, max_length=1000, examples=["What is the minimum liquid assets ratio?"])
+    k: int = Field(5, ge=1, le=10, description="number of passages to retrieve")
+
+
 def create_app(engine: Engine | None = None, requests_per_minute: int | None = None,
-               login_attempts_per_minute: int = 10, audit_writer: Callable[[Engine, dict], None] = write_audit
-               ) -> FastAPI:
+               login_attempts_per_minute: int = 10, audit_writer: Callable[[Engine, dict], None] = write_audit,
+               rag_embedder=None, rag_provider: str | None = None, rag_model=None) -> FastAPI:
     limits = access.policy()["limits"]
     app = FastAPI(title="Imari data API",
                   description="Certified supervisory datasets. Access follows the data classification "
@@ -79,7 +86,8 @@ def create_app(engine: Engine | None = None, requests_per_minute: int | None = N
             record = {"request_id": request.state.request_id,
                       "principal": p.name if p else request.state.audit.get("attempted"),
                       "role": p.role if p else None, "method": request.method, "path": request.url.path,
-                      "query": str(request.url.query)[:2000] or None, "status": response.status_code,
+                      "query": (request.state.audit.get("question") or str(request.url.query))[:2000] or None,
+                      "status": response.status_code,
                       "dataset": request.state.audit.get("dataset"),
                       "classification": request.state.audit.get("classification"),
                       "rows_returned": request.state.audit.get("rows"),
@@ -123,6 +131,10 @@ def create_app(engine: Engine | None = None, requests_per_minute: int | None = N
         return ds
 
     # ---------------------------------------------------------------- endpoints
+    @app.get("/", include_in_schema=False)
+    def root():
+        return RedirectResponse("/docs")
+
     @app.get("/health", tags=["service"])
     def health():
         return {"status": "ok"}
@@ -191,6 +203,8 @@ def create_app(engine: Engine | None = None, requests_per_minute: int | None = N
     def rows(name: str, request: Request,
              limit: int = Query(None, ge=1), offset: int = Query(0, ge=0),
              columns: str | None = Query(None, description="comma-separated subset of columns"),
+             filter: list[str] | None = Query(None, description="repeatable: column:operator:value, e.g. "
+                                              "institution_code:eq:B001 or period_start:gte:2025-01-01"),
              p: Principal = Depends(current_principal), cat=Depends(catalog)):
         ds = dataset_for(name, p, cat)
         request.state.audit["dataset"] = ds.asset_id
@@ -202,9 +216,9 @@ def create_app(engine: Engine | None = None, requests_per_minute: int | None = N
             row_filter = (p.row_filter, p.institution_code)
         wanted = [c.strip() for c in columns.split(",") if c.strip()] if columns else None
         try:
+            params = list(request.query_params.multi_items()) + query.parse_filter_param(filter)
             cols, data, more = query.fetch(request.app.state.engine, ds, [c.name for c in visible],
-                                           list(request.query_params.multi_items()), row_filter, limit, offset,
-                                           wanted)
+                                           params, row_filter, limit, offset, wanted)
         except query.QueryError as exc:
             raise HTTPException(422, str(exc)) from None
         returned = [c for c in visible if c.name in cols]
@@ -212,6 +226,40 @@ def create_app(engine: Engine | None = None, requests_per_minute: int | None = N
         request.state.audit.update(classification=level, rows=len(data))
         return {"dataset": ds.name, "classification": level, "columns": cols, "rows": data, "count": len(data),
                 "limit": limit, "offset": offset, "next_offset": offset + limit if more else None}
+
+    # ---------------------------------------------------------------- policy assistant (RAG)
+    @app.get("/documents", tags=["policy assistant"], summary="Policy documents you may search")
+    def documents(request: Request, p: Principal = Depends(current_principal)):
+        with request.app.state.engine.connect() as conn:
+            rows = conn.execute(text("""
+                SELECT d.doc_id, d.title, d.doc_type, d.effective_date, d.status, d.superseded_by, d.classification,
+                       d.domain, count(c.chunk_id) AS passages
+                FROM rag.document d LEFT JOIN rag.chunk c USING (doc_id)
+                WHERE d.classification = ANY(:levels) GROUP BY d.doc_id ORDER BY d.doc_id"""),
+                {"levels": access.document_levels(p)}).mappings().all()
+        return [dict(r) for r in rows]
+
+    @app.post("/ask", tags=["policy assistant"], summary="Ask a question; answered from policy documents, cited")
+    def ask(body: Question, request: Request, p: Principal = Depends(current_principal)):
+        from imari.rag import answer as rag_answer
+        from imari.rag import embed as rag_embed
+        request.state.audit.update(dataset="rag:ask", question=body.question)   # prompts are audited
+        embedder = rag_embedder or rag_embed.get()
+        try:
+            a = rag_answer.ask(request.app.state.engine, body.question, access.document_levels(p), k=body.k,
+                               provider=rag_provider, model=rag_model, embedder=embedder)
+        except llm_mod.LLMError:
+            log.exception("answer generation failed")
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the answer service is unavailable") from None
+        cited = {c["doc_id"] for c in a.citations}
+        shown = a.sources
+        level = max((h.classification for h in shown), key=access.rank, default=None)
+        request.state.audit.update(classification=level, rows=len(cited))
+        return {"question": a.question, "answer": a.text, "grounded": a.grounded, "citations": a.citations,
+                "sources": [{"ref": f"S{i}", "doc_id": h.doc_id, "title": h.title, "section": h.section,
+                             "citation": h.citation, "classification": h.classification,
+                             "excerpt": h.content[:300]} for i, h in enumerate(shown, 1)],
+                "model": a.model, "latency_ms": round(a.latency_ms)}
 
     @app.get("/audit", tags=["audit"], summary="Recent audited requests (auditor role)")
     def audit(request: Request, limit: int = Query(100, ge=1, le=1000), principal: str | None = None,

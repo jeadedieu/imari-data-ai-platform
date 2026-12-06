@@ -18,6 +18,9 @@ roles:
     description: A supervised institution's own staff. Sees its own confidential figures, nobody else's.
     clearance: confidential
     row_filter: institution_code
+    # Anything that can't be filtered to their institution (datasets without the column, documents
+    # such as supervisory notes about other banks): public material only. They are external users.
+    unfiltered_max: public
   analyst:
     description: Supervision and research analysts. All certified data up to confidential.
     clearance: confidential

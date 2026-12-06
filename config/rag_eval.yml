@@ -1,0 +1,132 @@
+# Ground truth for evaluating the policy assistant.
+#
+# Each question names where the answer lives (doc + section). Retrieval is measured by whether
+# that passage comes back, and how high: hit@1, hit@5 (recall@5) and MRR (mean reciprocal rank).
+#   style: lexical    - shares key words with the source
+#          paraphrase - same meaning, different words (where embeddings should beat keywords)
+# Unanswerable questions (expect: none) check that the assistant says "not found" rather than
+# inventing an answer. Phase 8 reuses this file to score full answers (groundedness, correctness).
+
+questions:
+  # --- liquidity ------------------------------------------------------------------------------
+  - q: What is the minimum liquid assets ratio?
+    expect: {doc: ISA-DIR-2024-03, section: Article 3}
+    answer_contains: ["20 percent"]
+    style: lexical
+  - q: How much of its balance sheet must a bank keep in cash or assets it can sell quickly?
+    expect: {doc: ISA-DIR-2024-03, section: Article 3}
+    answer_contains: ["20 percent"]
+    style: paraphrase
+  - q: At what level of the liquidity ratio must an institution warn the supervisor?
+    expect: {doc: ISA-DIR-2024-03, section: Article 4}
+    answer_contains: ["22 percent"]
+    style: paraphrase
+  - q: What happens if the liquid assets ratio falls below the minimum?
+    expect: {doc: ISA-DIR-2024-03, section: Article 5}
+    answer_contains: ["ten working days"]
+    style: lexical
+  - q: What is the expected ceiling for the loan-to-deposit ratio?
+    expect: {doc: ISA-DIR-2024-03, section: Article 6}
+    answer_contains: ["90 percent"]
+    style: lexical
+  - q: Which assets count as liquid?
+    expect: {doc: ISA-DIR-2024-03, section: Article 2}
+    style: lexical
+  - q: Does a bank need a plan for a sudden run on deposits?
+    expect: {doc: ISA-DIR-2024-03, section: Article 7}
+    style: paraphrase
+
+  # --- capital --------------------------------------------------------------------------------
+  - q: What is the minimum Tier 1 capital ratio?
+    expect: {doc: ISA-DIR-2024-02, section: Article 4}
+    answer_contains: ["12.5 percent"]
+    style: lexical
+  - q: Can a bank pay dividends when its core capital is between 12.5 and 15 percent of risk-weighted assets?
+    expect: {doc: ISA-DIR-2024-02, section: Article 5}
+    answer_contains: ["may not pay dividends"]
+    style: paraphrase
+  - q: What must an institution do if its Tier 1 ratio drops below 12.5 percent?
+    expect: {doc: ISA-DIR-2024-02, section: Article 6}
+    answer_contains: ["two working days"]
+    style: lexical
+  - q: What risk weight applies to residential mortgages?
+    expect: {doc: ISA-DIR-2024-02, section: Article 3}
+    answer_contains: ["35 percent"]
+    style: lexical
+  - q: Is there a limit on borrowing relative to unweighted assets?
+    expect: {doc: ISA-DIR-2024-02, section: Article 7}
+    answer_contains: ["6 percent"]
+    style: paraphrase
+  - q: What deductions are made when computing core capital?
+    expect: {doc: ISA-DIR-2024-02, section: Article 2}
+    style: paraphrase
+
+  # --- credit risk ----------------------------------------------------------------------------
+  - q: When is a loan considered non-performing?
+    expect: {doc: ISA-DIR-2024-01, section: Article 4}
+    answer_contains: ["90 days"]
+    style: lexical
+  - q: At what share of bad loans is a bank put under enhanced monitoring?
+    expect: {doc: ISA-DIR-2024-01, section: Article 5}
+    answer_contains: ["5 percent"]
+    style: paraphrase
+  - q: How quickly must a remediation plan be submitted when the NPL ratio exceeds 8 percent?
+    expect: {doc: ISA-DIR-2024-01, section: Article 5}
+    answer_contains: ["60 days"]
+    style: lexical
+  - q: What provision is required for doubtful loans?
+    expect: {doc: ISA-DIR-2024-01, section: Article 6}
+    answer_contains: ["50 percent"]
+    style: lexical
+  - q: Can a loan that was rescheduled because the borrower struggled be moved back to a better category?
+    expect: {doc: ISA-DIR-2024-01, section: Article 7}
+    answer_contains: ["six consecutive monthly payments"]
+    style: paraphrase
+  - q: How many days past due is a loan classified as loss?
+    expect: {doc: ISA-DIR-2024-01, section: Article 3}
+    answer_contains: ["360 days"]
+    style: lexical
+
+  # --- reporting ------------------------------------------------------------------------------
+  - q: When is the monthly prudential return due?
+    expect: {doc: ISA-INS-2025-01, section: Section 1}
+    answer_contains: ["15 calendar days"]
+    style: lexical
+  - q: How long after the month closes do banks have to send their figures?
+    expect: {doc: ISA-INS-2025-01, section: Section 1}
+    answer_contains: ["15 calendar days"]
+    style: paraphrase
+  - q: Can amounts be reported in thousands of francs?
+    expect: {doc: ISA-INS-2025-01, section: Section 2}
+    style: lexical
+  - q: Why would a submitted return be refused by the system?
+    expect: {doc: ISA-INS-2025-01, section: Section 4}
+    style: paraphrase
+  - q: What is the fine for sending a return very late?
+    expect: {doc: ISA-INS-2025-01, section: Section 6}
+    answer_contains: ["500,000"]
+    style: paraphrase
+  - q: How should an institution correct a mistake in a return it already sent?
+    expect: {doc: ISA-INS-2025-01, section: Section 5}
+    style: paraphrase
+
+  # --- internal policy ------------------------------------------------------------------------
+  - q: Who is accountable for a data domain?
+    expect: {doc: IMARI-POL-GOV, section: 3. Roles}
+    style: lexical
+    clearance: internal
+  - q: How are payer identifiers protected before they reach the analytics platform?
+    expect: {doc: IMARI-POL-GOV, section: 5. Personal data}
+    style: lexical
+    clearance: internal
+
+  # --- unanswerable: must say "not found" -----------------------------------------------------
+  - q: What is the minimum capital required to open a new bank branch in Kigali?
+    expect: none
+    style: unanswerable
+  - q: What interest rate does the central bank charge on overnight lending?
+    expect: none
+    style: unanswerable
+  - q: How many employees does the Authority have?
+    expect: none
+    style: unanswerable

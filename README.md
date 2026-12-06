@@ -18,7 +18,7 @@ its sources.
 | 3 | ClickHouse analytics layer (OLAP) + OLTP vs OLAP benchmark | ✅ |
 | 4 | Governance: glossary, catalogue, ownership, classification, lineage, policy as code | ✅ |
 | 5 | Secure API serving certified datasets (roles from the catalogue, audit, OWASP API Top 10) | ✅ |
-| 6 | RAG over policy documents | ⏳ |
+| 6 | RAG over policy documents (hybrid search, pgvector, checked citations, clearance-filtered) | ✅ |
 | 7 | AI agent with tools and guardrails | ⏳ |
 | 8 | AI evaluation: accuracy, hallucination rate, latency, cost | ⏳ |
 | 9 | Orchestration, fine-tuning experiment, documentation | ⏳ |
@@ -139,6 +139,20 @@ caller ─► audit middleware ─► token / API key ─► rate limit ─► c
 - **Tested as attacks** ([docs/api.md](docs/api.md)): forged and expired tokens, BOLA, hidden-column leaks,
   SQL injection, brute force, rate limits, tampering with the audit log, mapped to the OWASP API Top 10 (2023).
 
+## Phase 6 at a glance: a policy assistant (RAG)
+
+- **Governed corpus:** only documents in [`corpus/manifest.yml`](corpus/manifest.yml), each with an owner and a
+  classification; superseded rules are kept for history but never quoted.
+- **Hybrid retrieval in PostgreSQL:** pgvector (HNSW, cosine) + full-text search, merged with Reciprocal Rank
+  Fusion; local BGE-small embeddings, no API.
+- **Answers with checked citations:** Claude (via your Claude plan, tools disabled), Ollama, or an extractive
+  baseline; an answer citing nothing, or a passage it wasn't given, is withheld. "Not found" when the documents
+  don't say.
+- **Security before generation:** the caller's clearance filters what is retrieved, so a bank's staff never
+  retrieve the confidential supervisory note about other banks. Every question is audited.
+- **Measured:** hit@1, hit@5 and MRR for vector, keyword and hybrid search on 27 ground-truth questions
+  ([retrieval_eval.md](docs/rag/retrieval_eval.md)). Details: [docs/rag.md](docs/rag.md).
+
 ## Run it
 
 ```bash
@@ -151,6 +165,7 @@ python -m simulator.payments                 # payment switch feed (3M rows; --r
 python -m imari.pipeline                     # load, build, quality, marts, publish, governance checks
 python -m imari.pipeline --step benchmark    # PostgreSQL vs ClickHouse
 python -m imari.governance impact raw.returns_submission_line   # what a change would affect
+python -m imari.rag ask "What is the minimum liquid assets ratio?" --provider claude
 python -m imari.api.admin demo               # demo API users (one per role)
 python -m imari.api                          # data API at http://127.0.0.1:8000/docs
 pytest                                       # unit tests (integration tests need *_test DBs)

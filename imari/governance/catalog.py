@@ -179,6 +179,12 @@ def _merge_columns(cat: Catalog, asset_id: str, actual: list[tuple[str, int, str
 
 
 def add_postgres(cat: Catalog, declared: dict, wh: Engine) -> None:
+    with wh.begin() as conn:
+        # dbt rebuilds tables on every run, and a new table has no statistics (reltuples = -1).
+        # Refresh them first, so row counts are real, not "unknown shown as 0".
+        for (name,) in conn.execute(text("""SELECT format('%I.%I', schemaname, tablename) FROM pg_tables
+                                            WHERE schemaname = ANY(:s)"""), {"s": list(GOVERNED_PG_SCHEMAS)}):
+            conn.execute(text(f"ANALYZE {name}"))
     with wh.connect() as conn:
         cols = pd.read_sql(text("""
             SELECT table_schema || '.' || table_name AS asset_id, column_name, ordinal_position, data_type
@@ -186,7 +192,7 @@ def add_postgres(cat: Catalog, declared: dict, wh: Engine) -> None:
             ORDER BY 1, 3"""), conn, params={"schemas": list(PG_SCHEMAS)})
         tables = pd.read_sql(text("""
             SELECT n.nspname || '.' || c.relname AS asset_id, n.nspname AS schema, c.relname AS name,
-                   CASE WHEN c.relkind IN ('r', 'p') THEN greatest(c.reltuples, 0)::bigint END AS row_count
+                   CASE WHEN c.relkind IN ('r', 'p') AND c.reltuples >= 0 THEN c.reltuples::bigint END AS row_count
             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = ANY(:schemas) AND c.relkind IN ('r', 'p', 'v', 'm')"""),
             conn, params={"schemas": list(GOVERNED_PG_SCHEMAS)})

@@ -58,6 +58,10 @@ class Principal:
         return self.rules.get("row_filter")
 
     @property
+    def unfiltered_max(self) -> str:
+        return self.rules.get("unfiltered_max", "public")
+
+    @property
     def can_read_audit(self) -> bool:
         return bool(self.rules.get("can_read_audit"))
 
@@ -123,9 +127,16 @@ def can_see(p: Principal, ds: Dataset) -> bool:
     if not p.cleared_for(ds.classification):
         return False
     if p.row_filter and p.row_filter not in ds.column_names():
-        # The row filter can't be applied: only data that anyone with the role could see anyway.
-        return rank(ds.classification) <= rank("internal")
+        # The row filter can't be applied: only what the role may see unfiltered (fail closed).
+        return rank(ds.classification) <= rank(p.unfiltered_max)
     return True
+
+
+def document_levels(p: Principal) -> list[str]:
+    """Classifications of documents this caller may retrieve. Documents can't be row-filtered,
+    so row-filtered roles get only what they may see unfiltered."""
+    top = p.unfiltered_max if p.row_filter else p.clearance
+    return levels()[: rank(top) + 1]
 
 
 def visible_columns(p: Principal, ds: Dataset) -> list[ColumnInfo]:

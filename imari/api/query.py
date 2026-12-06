@@ -24,7 +24,7 @@ OPERATORS = {
     "gt": lambda c, v: c > v, "gte": lambda c, v: c >= v,
     "lt": lambda c, v: c < v, "lte": lambda c, v: c <= v,
 }
-RESERVED = {"limit", "offset", "columns"}
+RESERVED = {"limit", "offset", "columns", "filter"}
 
 
 class QueryError(ValueError):
@@ -61,6 +61,20 @@ def _convert(value: str, column) -> object:
         return kind(value)
     except (ValueError, InvalidOperation) as exc:
         raise QueryError(f"{column.name}: {value!r} is not a valid {kind.__name__}") from exc
+
+
+def parse_filter_param(values: list[str] | None) -> list[tuple[str, str]]:
+    """'institution_code:eq:B003' -> ('institution_code__eq', 'B003'); 'institution_code:B003' -> eq."""
+    out = []
+    for v in values or []:
+        parts = v.split(":", 2)
+        if len(parts) == 3 and parts[1] in OPERATORS:
+            out.append((f"{parts[0]}__{parts[1]}", parts[2]))
+        elif len(parts) >= 2:
+            out.append((parts[0], v.split(":", 1)[1]))
+        else:
+            raise QueryError(f"filter {v!r}: use column:operator:value, e.g. institution_code:eq:B001")
+    return out
 
 
 def fetch(engine: Engine, ds: Dataset, allowed: list[str], params: list[tuple[str, str]],

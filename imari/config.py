@@ -48,6 +48,20 @@ API_DB_PASSWORD = os.environ.get("API_DB_PASSWORD", DEV_API_DB_PASSWORD)
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
 
 
+# --- AI (Phases 6-8) ----------------------------------------------------------------------------
+# Embeddings run locally: "fastembed" (BGE-small, ~70 MB, downloaded once) or "hashing" (no model,
+# no download: used in CI and as an offline fallback; much weaker on paraphrased questions).
+EMBEDDER = os.environ.get("EMBEDDER", "fastembed")
+EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
+# Who writes the answers: "claude" (Claude Code CLI with your Claude plan), "ollama" (a local model)
+# or "extractive" (no LLM: quotes the best matching sentences; used in tests and CI).
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "extractive")
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "sonnet")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2")
+CORPUS_DIR = ROOT / "corpus"
+
+
 def db_url(database: str, user: str | None = None, password: str | None = None):
     """Connection URL built from parts, so special characters in passwords are escaped safely."""
     from sqlalchemy.engine import URL

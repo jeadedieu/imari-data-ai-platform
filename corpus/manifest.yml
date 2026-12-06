@@ -1,0 +1,82 @@
+# Document corpus for the policy assistant (RAG).
+#
+# Governed ingestion: ONLY documents listed here are indexed, and each must name an owner
+# domain and a classification (as in config/governance). The classification is enforced at
+# retrieval: a caller only ever retrieves passages from documents they are cleared to read.
+# status: in_force | superseded. Superseded documents stay for history but are excluded from
+# answers by default, so the assistant never quotes a rule that no longer applies.
+#
+# To add a real document (e.g. a PDF from a regulator's website), copy it into corpus/pdf/
+# and add an entry. Run: python -m imari.rag ingest
+
+documents:
+  - id: ISA-DIR-2024-01
+    file: pdf/ISA-DIR-2024-01_credit_risk.pdf
+    title: Directive on Credit Risk Classification and Provisioning
+    issuer: Imari Supervisory Authority (fictional)
+    doc_type: directive
+    effective_date: 2024-07-01
+    status: in_force
+    domain: prudential_supervision
+    classification: public
+
+  - id: ISA-DIR-2024-02
+    file: pdf/ISA-DIR-2024-02_capital_adequacy.pdf
+    title: Directive on Capital Adequacy
+    issuer: Imari Supervisory Authority (fictional)
+    doc_type: directive
+    effective_date: 2024-07-01
+    status: in_force
+    domain: prudential_supervision
+    classification: public
+
+  - id: ISA-DIR-2024-03
+    file: pdf/ISA-DIR-2024-03_liquidity.pdf
+    title: Directive on Liquidity Risk Management
+    issuer: Imari Supervisory Authority (fictional)
+    doc_type: directive
+    effective_date: 2024-10-01
+    status: in_force
+    domain: prudential_supervision
+    classification: public
+
+  - id: ISA-DIR-2021-03
+    file: pdf/ISA-DIR-2021-03_liquidity_superseded.pdf
+    title: Directive on Liquidity (2021)
+    issuer: Imari Supervisory Authority (fictional)
+    doc_type: directive
+    effective_date: 2021-01-01
+    status: superseded
+    superseded_by: ISA-DIR-2024-03
+    domain: prudential_supervision
+    classification: public
+
+  - id: ISA-INS-2025-01
+    file: pdf/ISA-INS-2025-01_returns_instructions.pdf
+    title: Instructions for the Monthly Prudential Return
+    issuer: Imari Supervisory Authority (fictional)
+    doc_type: instruction
+    effective_date: 2025-01-01
+    status: in_force
+    domain: prudential_supervision
+    classification: public
+
+  - id: ISA-NOTE-2026-Q3
+    file: pdf/ISA-NOTE-2026-Q3_enhanced_monitoring.pdf
+    title: "Supervisory Note: Enhanced Monitoring List, Third Quarter 2026"
+    issuer: Imari Supervisory Authority (fictional)
+    doc_type: supervisory_note
+    effective_date: 2026-10-01
+    status: in_force
+    domain: prudential_supervision
+    classification: confidential
+
+  - id: IMARI-POL-GOV
+    file: ../docs/governance/policy.md
+    title: Imari Data Governance Policy
+    issuer: Imari (internal)
+    doc_type: policy
+    effective_date: 2026-12-01
+    status: in_force
+    domain: data_management
+    classification: internal

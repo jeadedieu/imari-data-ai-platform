@@ -11,6 +11,7 @@ Run the Imari ingestion pipeline.
   python -m imari.pipeline --step publish     publish marts + payments to ClickHouse (reconciled)
   python -m imari.pipeline --step benchmark   PostgreSQL vs ClickHouse benchmark
   python -m imari.pipeline --step governance  harvest the data catalogue + run the governance policy checks
+  python -m imari.pipeline --step rag         index the policy documents (corpus/manifest.yml)
 
 "all" = returns -> worldbank -> transform -> quality -> marts -> publish.
 Each step is idempotent: running it twice gives the same result as running it once.
@@ -38,6 +39,7 @@ def setup(wh) -> None:
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "003_payments.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "004_governance.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "005_security.sql")
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "006_rag.sql")
     api_admin.ensure_api_role(wh)      # the data API's least-privilege database role
 
 
@@ -60,7 +62,8 @@ def run_returns(wh) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Imari ingestion pipeline")
     parser.add_argument("--step", default="all", choices=["all", "worldbank", "returns", "transform", "quality",
-                                                          "profile", "marts", "publish", "benchmark", "governance"])
+                                                          "profile", "marts", "publish", "benchmark", "governance",
+                                                          "rag"])
     parser.add_argument("--full", action="store_true", help="publish: republish every month, not only changed ones")
     args = parser.parse_args()
     config.setup_logging()
@@ -84,6 +87,9 @@ def main() -> None:
         publish.publish_all(ch.connect(), wh, full=args.full)
     if args.step == "benchmark":
         benchmark.run(ch.connect(), wh)
+    if args.step in ("all", "rag"):
+        from imari.rag import ingest as rag_ingest
+        rag_ingest.ingest(wh)
     # Governance last: it catalogues what the run produced and fails the run if policy is violated.
     if args.step in ("all", "governance") and not governance.build(wh, governance._clickhouse()):
         raise SystemExit("governance policy checks failed - see docs/governance/catalog.md")

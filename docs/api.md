@@ -10,7 +10,7 @@ classification. Every request is audited.
 ```powershell
 python -m imari.api.admin setup          # the API's own least-privilege database role
 python -m imari.api.admin demo           # one demo user per role, passwords shown once
-python -m imari.api                      # http://127.0.0.1:8000/docs
+python -m imari.api                      # http://127.0.0.1:8000/docs  (--port 8001 if 8000 is taken)
 ```
 
 In Swagger (`/docs`), click **Authorize**, log in with a demo user, and try the endpoints.
@@ -21,7 +21,9 @@ In Swagger (`/docs`), click **Authorize**, log in with a demo user, and try the 
 | `GET /me` | authenticated | your role, clearance, row filter and the datasets you can see |
 | `GET /datasets` | authenticated | certified datasets available to your role, with owner and steward |
 | `GET /datasets/{name}` | authenticated | columns you may see (with classification and glossary terms), grain, source systems |
-| `GET /datasets/{name}/rows` | authenticated | rows; filters `col=value`, `col__gte=...` (eq, ne, gt, gte, lt, lte); `columns=`, `limit`, `offset` |
+| `GET /datasets/{name}/rows` | authenticated | rows; filters `filter=col:op:value` (repeatable, also in Swagger) or `col__op=value` (eq, ne, gt, gte, lt, lte); `columns=`, `limit`, `offset` |
+| `GET /documents` | authenticated | policy documents you may search (by classification) |
+| `POST /ask` | authenticated | question → answer with citations from the documents ([rag.md](rag.md)); the question is audited |
 | `GET /audit` | auditor | recent audited requests |
 | `GET /health` | anyone | liveness |
 
@@ -33,7 +35,7 @@ Services authenticate with an API key in the `X-API-Key` header:
 | Role | Clearance | Sees |
 |---|---|---|
 | viewer | internal | institution list, macro indicators |
-| institution | confidential, **own rows only** | its own prudential figures; nobody else's |
+| institution | confidential, **own rows only** | its own prudential figures; nobody else's; only public documents |
 | analyst | confidential | all certified data |
 | auditor | public | the audit log, and public data only (separation of duties) |
 
