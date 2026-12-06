@@ -8,8 +8,12 @@
 #   clickhouse ClickHouse 26.8 LTS: the analytics (OLAP) database
 #              -> HTTP on localhost:8123  (play UI: http://localhost:8123/play)
 #
-# More services (the API, Airflow) are added in later phases.
-# LOCAL DEVELOPMENT ONLY: simple passwords.
+#   airflow    Apache Airflow 3.4 (profile "airflow": not started by default)
+#              docker compose --profile airflow up -d --build   -> http://localhost:8080
+#              (or the port in AIRFLOW_PORT, set in .env, if 8080 is taken)
+#              Runs the Imari DAGs in dags/ against the two services above.
+#
+# LOCAL DEVELOPMENT ONLY: simple passwords, and Airflow without login.
 
 services:
   postgres:
@@ -48,6 +52,53 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Creates Airflow's own metadata database in the same PostgreSQL (once; harmless to repeat).
+  airflow-db-init:
+    image: pgvector/pgvector:pg16
+    profiles: ["airflow"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment: {PGPASSWORD: imari}
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        psql -h postgres -U imari -d imari -tAc "SELECT 1 FROM pg_database WHERE datname = 'airflow'" | grep -q 1
+        || psql -h postgres -U imari -d imari -c "CREATE DATABASE airflow"
+    restart: "no"
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    image: imari-airflow:3.4.0
+    profiles: ["airflow"]
+    command: standalone            # scheduler + API server/UI + DAG processor + triggerer in one container
+    depends_on:
+      airflow-db-init: {condition: service_completed_successfully}
+      clickhouse: {condition: service_healthy}
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://imari:imari@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/imari/src/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Africa/Kigali
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"    # LOCAL ONLY: no login
+      # Imari reads the rest of its settings from the mounted .env; inside Docker the databases are
+      # reached by service name, so these override the localhost values in .env.
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+    volumes:
+      - ./:/opt/imari/src
+      - airflow-cache:/opt/imari/cache          # the embedding model, downloaded once
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"            # host port: set AIRFLOW_PORT in .env if 8080 is taken
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   clickhouse-data:
+  airflow-cache:

@@ -1,0 +1,3 @@
+# The Airflow image only needs requirements.txt; keep the build context small and secret-free.
+*
+!requirements.txt

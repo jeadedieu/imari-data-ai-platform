@@ -108,7 +108,7 @@ Published assets (marts and ClickHouse), plus any table with a column-level clas
 |---|---|---|---|---|
 | `institution_code` | text | public | Supervised institution | Stable code of the institution (B = bank, M = microfinance). |
 | `institution_name` | text | public |  | Registered name. |
-| `institution_type` | text | public |  | bank or microfinance. |
+| `institution_type` | text | public |  | commercial_bank or microfinance (exact values; tested, so this description can't drift). |
 | `licensed_on` | date | public |  | Date the licence was granted. |
 | `is_active` | boolean | public |  | Whether the institution currently holds a licence. |
 

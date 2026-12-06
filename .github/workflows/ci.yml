@@ -30,7 +30,7 @@ jobs:
       - name: Create the second test database
         run: psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns_test"
       - run: pytest -v
-      - name: "End-to-end: simulate, load, build, check quality, evaluate the baseline, enforce governance policy"
+      - name: "End-to-end: simulate, load, build, check quality, evaluate, gate, enforce governance policy"
         env: {OLTP_DB_NAME: returns, WAREHOUSE_DB_NAME: imari, CLICKHOUSE_HOST: ""}
         run: |
           psql -h localhost -U imari -d imari_test -c "CREATE DATABASE returns" -c "CREATE DATABASE imari"
@@ -42,4 +42,25 @@ jobs:
           python -m imari.pipeline --step rag
           python -m imari.rag eval
           python -m imari.evaluation run --suite rag --provider extractive --judge none
+          python -m imari.ops quality-gate --period 2023-10
+          python -m imari.ops freshness
           python -m imari.pipeline --step governance
+
+  airflow:
+    # The DAGs, loaded by real Airflow installed from its official constraints (as in the Docker image),
+    # in a job of its own: Airflow's pinned dependencies stay apart from Imari's.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AIRFLOW_HOME: /tmp/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install Airflow 3.4.0
+        run: >-
+          pip install "apache-airflow==3.4.0" pytest
+          --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-3.12.txt
+      - name: DAG integrity tests
+        run: pytest -v --noconftest tests/test_dags.py

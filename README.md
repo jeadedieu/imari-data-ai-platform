@@ -21,7 +21,7 @@ its sources.
 | 6 | RAG over policy documents (hybrid search, pgvector, checked citations, clearance-filtered) | ✅ |
 | 7 | AI agent: SQL + documents + glossary as tools, guardrails, defence in depth, full trace | ✅ |
 | 8 | AI evaluation: rules + LLM judge, hallucination, refusals, leaks, latency, cost, regression history | ✅ |
-| 9 | Orchestration, fine-tuning experiment, documentation | ⏳ |
+| 9 | Orchestration (Airflow) ✅ · fine-tuning experiment, final documentation ⏳ | 🔄 |
 
 ## Phase 1 at a glance
 
@@ -190,6 +190,19 @@ Remove-Item Env:OLTP_DB_NAME, Env:WAREHOUSE_DB_NAME, Env:CLICKHOUSE_TEST_SERVER,
   cost per answer; compared with a free no-LLM baseline; history kept for regression testing.
 - **Budget-aware:** `--limit`, `--no judge`, and `--resume` after a usage limit. Details: [docs/evaluation.md](docs/evaluation.md).
 
+## Phase 9 at a glance: orchestration (Airflow)
+
+- **Two DAGs** (Airflow 3.4 in Docker): the monthly returns pipeline on the day after returns are due, and
+  platform checks weekly **and whenever the certified marts change** (data-aware scheduling via an asset).
+- **Thin DAGs:** each task is one tested platform command, run in Imari's own virtualenv, so Airflow's
+  dependencies and Imari's never conflict and the DAGs import nothing but Airflow.
+- **Idempotent tasks, retries only where failures are transient** (load, publish, external API) with exponential
+  backoff; none on deterministic steps (quality, governance).
+- **Pipeline problem vs data problem:** a failed task fails the run with a critical alert; a bank's bad or
+  missing return is withheld, everyone else is published, and supervisors get a warning naming the bank and rule.
+- Sensor in reschedule mode, freshness check, alerts in `meta.pipeline_alert` (+ optional webhook), DAG integrity
+  tests in real Airflow in their own CI job. Details: [docs/orchestration.md](docs/orchestration.md).
+
 ## Run it
 
 ```bash
@@ -205,6 +218,8 @@ python -m imari.governance impact raw.returns_submission_line   # what a change 
 python -m imari.rag ask "What is the minimum liquid assets ratio?" --provider claude
 python -m imari.agent "Which banks were below the 22% liquidity early-warning level in September 2026?" --steps
 python -m imari.evaluation run --suite rag --provider claude --judge claude   # then: report
+docker compose --profile airflow up -d --build   # Airflow at http://localhost:8080
+python -m imari.ops alerts                   # open pipeline alerts
 python -m imari.api.admin demo               # demo API users (one per role)
 python -m imari.api                          # data API at http://127.0.0.1:8000/docs
 pytest                                       # unit tests only; for everything, see "Full test suite" below
