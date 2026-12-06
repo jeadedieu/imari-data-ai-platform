@@ -41,7 +41,14 @@ def main() -> None:
     args = p.parse_args()
 
     gpu = torch.cuda.is_available()
-    bf16 = gpu and torch.cuda.is_bf16_supported()
+    # bf16 needs compute capability 8.0+ (Ampere or newer). torch.cuda.is_bf16_supported() also counts emulation and
+    # says True on a T4 (7.5), where fused kernels then fail: decide by the hardware instead.
+    bf16 = gpu and torch.cuda.get_device_capability()[0] >= 8
+    if gpu and not bf16:
+        # TRL's chunked log-prob kernel multiplies half-precision inputs straight into fp32 (addmm out_dtype), which
+        # CUDA supports only from compute capability 8.0. Use its plain fp32 path on older GPUs such as the T4.
+        import trl.kernels.chunked_logprob as chunked
+        chunked._MM_OUT_DTYPE = False
     dtype = torch.bfloat16 if bf16 else torch.float16 if gpu else torch.float32
     tok = AutoTokenizer.from_pretrained(args.base)
     if tok.pad_token is None:

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import random
 import re
 from dataclasses import dataclass, field
@@ -44,6 +45,7 @@ from imari.rag import answer as rag
 from imari.rag import search as search_mod
 from imari.rag.embed import _STOP, _WORD
 
+log = logging.getLogger("finetune")
 GOLD = "[GOLD]"
 DEFAULT_HOLDOUT = "ISA-DIR-2024-03"
 PROMPT_VERSION = hashlib.sha256(rag.SYSTEM.encode()).hexdigest()[:12]   # train and inference must match
@@ -139,8 +141,11 @@ class ClaudeTeacher:
 
     def questions(self, chunks: list[dict]) -> list[QA]:
         out = []
-        for i in range(0, len(chunks), self.batch):
+        batches = range(0, len(chunks), self.batch)
+        for n, i in enumerate(batches, 1):
             part = chunks[i:i + self.batch]
+            log.info("teacher: passages %d-%d of %d (call %d of %d)...", i + 1, i + len(part), len(chunks), n,
+                     len(batches))
             passages = "\n\n".join(f'<passage id="{c["chunk_id"]}" doc="{c["title"]}" section="{c["section"]}">\n'
                                    f'{c["content"]}\n</passage>' for c in part)
             prompt = (f"{passages}\n\nFor EACH passage write {self.per_chunk} questions a banking supervisor might ask "
@@ -155,6 +160,7 @@ class ClaudeTeacher:
         return out
 
     def out_of_scope(self, titles: list[str]) -> list[str]:
+        log.info("teacher: out-of-scope questions (last call)...")
         prompt = ("These are the ONLY documents available:\n" + "\n".join(f"- {t}" for t in titles) +
                   "\n\nWrite 15 realistic questions a banking supervisor might ask that NONE of these documents "
                   "answer (related financial topics, but outside their scope). Reply as a JSON array of strings.")

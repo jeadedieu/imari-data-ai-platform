@@ -74,6 +74,41 @@ The comparison adds two columns. Because the platform never shows an uncited ans
 format still "refuses" safely. **Explicit NOT_FOUND** and **Format followed** show whether the model itself
 learned the protocol.
 
+## Results (first run, December 2026)
+
+Teacher: Claude; 127 questions generated, 0 failed the teacher checks, 3 dropped as too close to a test question;
+343 training / 40 validation examples. Training: 11.5 minutes on a free Tesla T4, 1.18% of parameters, fp16.
+Validation loss 0.303 → **0.293** → 0.305 by epoch, so epoch 2 was kept (epoch 3 began to over-fit).
+The full generated report is in [finetune/report.md](finetune/report.md).
+
+| Model (same retrieval, same 30 questions, scored by rules) | Accuracy | Held-out document | Format followed | Over-refusal | Under-refusal | Leaks |
+|---|---:|---:|---:|---:|---:|---:|
+| No-LLM extractive baseline | 73% | 5/7 | – | 4% | 67% | 0 |
+| Qwen2.5-1.5B-Instruct (base) | 13% | 1/7 | 13% | 96% | 0% | 0 |
+| **Qwen2.5-1.5B-Instruct + LoRA** | **83%** | **6/7** | **100%** | 15% | 0% | 0 |
+| Claude (Sonnet, via the Claude Code CLI) | 97% | 7/7 | 100% | 4% | 0% | 0 |
+
+**What it shows**
+
+1. **The behaviour was learned and it transferred.** 13% → 83% overall, and 1/7 → 6/7 on the directive that was
+   never in training. The model learned to read, cite and refuse, not memorised answers.
+2. **The base model's problem was the protocol, not reading.** Its answers often held the right facts, but it cited
+   as `[Source S1]` and wrote `[NOT_FOUND]`, so the platform's checks withheld them (format followed: 13%).
+   Fine-tuning fixed exactly that (100%).
+3. **The price is caution.** Over-refusal is 15% vs Claude's 4%: R19 and R23 were refused although the source was
+   present, which is likely the training mix (one example in three taught `NOT_FOUND`). R09 was refused by Claude
+   too, so it points at retrieval or the question, not the model. One held-out answer (R03) confused the 22%
+   early-warning level with the 20% minimum.
+4. **The safety properties held for every LLM:** no leaks, and no unanswerable question answered. The extractive
+   baseline answered 2 of the 3, which is why it is a baseline and not a product.
+
+**Decision it supports.** Cheap fine-tuning makes a small local model usable, with no per-call cost and data that
+stays in-house: suitable for drafting or offline work. For supervisory answers, Claude's +14 points and lower
+refusal rate still matter.
+
+**Next experiment.** Reduce the share of `no_gold` examples (for example one in five) and re-measure
+over-refusal; run the LLM judge on the close calls; repeat with two more seeds to see the spread.
+
 ## Limits (say these out loud in a review)
 
 - **30 questions:** one question is 3.3 points, so differences of a few points are noise. With 7 held-out

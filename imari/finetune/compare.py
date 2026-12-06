@@ -73,7 +73,17 @@ def render(wh: Engine) -> str:
     if (RESULTS / "metrics.json").exists():
         m = json.loads((RESULTS / "metrics.json").read_text())
         out += ["## Training run", "", "| Setting | Value |", "|---|---|"]
-        out += [f"| {k} | {v} |" for k, v in m.items()]
+        out += [f"| {k} | {v} |" for k, v in m.items() if k != "loss history"]
+        evals = [h for h in m.get("loss history", []) if "eval_loss" in h]
+        per_epoch: dict[int, float] = {}
+        for h in evals:                          # the last entry re-evaluates the kept (best) epoch: skip repeats
+            per_epoch.setdefault(round(h["epoch"]), h["eval_loss"])
+        if per_epoch:
+            best = min(per_epoch, key=per_epoch.get)
+            line = "Validation loss by epoch: " + " · ".join(f"epoch {e}: {v}" for e, v in sorted(per_epoch.items()))
+            line += f" → the adapter kept is **epoch {best}** (lowest validation loss)"
+            line += "; later epochs started to over-fit." if best != max(per_epoch) else "."
+            out += ["", line]
         out.append("")
     if not runs:
         return "\n".join([*out, "No complete RAG evaluation runs yet."])

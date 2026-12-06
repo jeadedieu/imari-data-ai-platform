@@ -28,7 +28,7 @@ def main() -> None:
     args = p.parse_args()
 
     gpu = torch.cuda.is_available()
-    dtype = (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16) if gpu else torch.float32
+    dtype = (torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16) if gpu else torch.float32
     tok = AutoTokenizer.from_pretrained(args.adapter or args.base)
     model = AutoModelForCausalLM.from_pretrained(args.base, dtype=dtype)
     label = args.base.split("/")[-1]
