@@ -24,6 +24,8 @@ In Swagger (`/docs`), click **Authorize**, log in with a demo user, and try the 
 | `GET /datasets/{name}/rows` | authenticated | rows; filters `filter=col:op:value` (repeatable, also in Swagger) or `col__op=value` (eq, ne, gt, gte, lt, lte); `columns=`, `limit`, `offset` |
 | `GET /documents` | authenticated | policy documents you may search (by classification) |
 | `POST /ask` | authenticated | question → answer with citations from the documents ([rag.md](rag.md)); the question is audited |
+| `POST /agent` | authenticated | ask the agent: it queries data and documents as you, and cites both ([agent.md](agent.md)) |
+| `GET /agent/runs/{run_id}` | the asker, or auditor | full step-by-step trace of an agent run |
 | `GET /audit` | auditor | recent audited requests |
 | `GET /health` | anyone | liveness |
 

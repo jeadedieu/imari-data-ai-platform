@@ -72,14 +72,16 @@ class ClaudeCLI:
 class Ollama:
     name = "ollama"
 
-    def __init__(self, model: str | None = None, url: str | None = None, timeout: int = 300):
+    def __init__(self, model: str | None = None, url: str | None = None, timeout: int = 300, json_mode: bool = False):
         self.model, self.url, self.timeout = model or config.OLLAMA_MODEL, url or config.OLLAMA_URL, timeout
+        self.json_mode = json_mode          # the agent asks for JSON output (Ollama "format": "json")
 
     def complete(self, system: str, prompt: str) -> Completion:
         started = time.perf_counter()
         try:
             r = requests.post(f"{self.url}/api/chat", timeout=self.timeout, json={
                 "model": self.model, "stream": False, "options": {"temperature": 0},
+                **({"format": "json"} if self.json_mode else {}),
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]})
             r.raise_for_status()
         except requests.RequestException as exc:

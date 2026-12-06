@@ -6,7 +6,9 @@ Embedder: `fastembed:BAAI/bge-small-en-v1.5` · 27 questions with a known source
 |---|---:|---:|---:|---:|
 | vector | 27 | 0.81 | 0.96 | 0.87 |
 | keyword | 27 | 0.48 | 0.89 | 0.64 |
-| hybrid | 27 | 0.63 | 0.96 | 0.76 |
+| hybrid kw=1.0 | 27 | 0.63 | 0.96 | 0.76 |
+| hybrid kw=0.5 | 27 | 0.67 | 0.96 | 0.79 |
+| hybrid kw=0.25 | 27 | 0.74 | 0.96 | 0.85 |
 
 **By question style** (hit@5)
 
@@ -14,8 +16,12 @@ Embedder: `fastembed:BAAI/bge-small-en-v1.5` · 27 questions with a known source
 |---|---:|---:|
 | vector | 1.00 | 0.92 |
 | keyword | 0.93 | 0.83 |
-| hybrid | 1.00 | 0.92 |
+| hybrid kw=1.0 | 1.00 | 0.92 |
+| hybrid kw=0.5 | 1.00 | 0.92 |
+| hybrid kw=0.25 | 1.00 | 0.92 |
 
-**Hybrid misses (not in the top 5)**
+**Best on this set (MRR, then hit@5): vector.** With only 27 questions, prefer a coarse choice over fine-tuning the weight to this set (that would overfit the evaluation). Set it with RAG_KEYWORD_WEIGHT in .env.
+
+**Hybrid (kw=1.0) misses (not in the top 5)**
 
 - Can a bank pay dividends when its core capital is between 12.5 and 15 percent of risk-weighted assets? (rank 8)

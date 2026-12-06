@@ -59,7 +59,8 @@ class Question(BaseModel):
 
 def create_app(engine: Engine | None = None, requests_per_minute: int | None = None,
                login_attempts_per_minute: int = 10, audit_writer: Callable[[Engine, dict], None] = write_audit,
-               rag_embedder=None, rag_provider: str | None = None, rag_model=None) -> FastAPI:
+               rag_embedder=None, rag_provider: str | None = None, rag_model=None,
+               agent_provider: str | None = None, agent_model=None) -> FastAPI:
     limits = access.policy()["limits"]
     app = FastAPI(title="Imari data API",
                   description="Certified supervisory datasets. Access follows the data classification "
@@ -260,6 +261,38 @@ def create_app(engine: Engine | None = None, requests_per_minute: int | None = N
                              "citation": h.citation, "classification": h.classification,
                              "excerpt": h.content[:300]} for i, h in enumerate(shown, 1)],
                 "model": a.model, "latency_ms": round(a.latency_ms)}
+
+    # ---------------------------------------------------------------- AI agent
+    @app.post("/agent", tags=["agent"], summary="Ask the agent: it uses data and documents, as you, and cites both")
+    def agent_ask(body: Question, request: Request, p: Principal = Depends(current_principal)):
+        from imari.agent import core as agent_core
+        from imari.rag import embed as rag_embed
+        request.state.audit.update(dataset="agent", question=body.question)
+        model = agent_model if agent_model is not None else llm_mod.get(agent_provider)
+        if model is None:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                "the agent needs a language model (LLM_PROVIDER=claude or ollama)")
+        try:
+            r = agent_core.run(request.app.state.engine, body.question, p, model=model,
+                               embedder=rag_embedder or rag_embed.get())
+        except llm_mod.LLMError:
+            log.exception("agent failed")
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the agent is unavailable") from None
+        request.state.audit.update(rows=r.tool_calls)
+        return {"run_id": r.run_id, "status": r.status, "answer": r.answer, "model": r.model,
+                "steps": [{"step": s.step_no, "action": s.action, "ok": s.ok} for s in r.steps],
+                "unverified_numbers": r.unverified_numbers, "latency_ms": round(r.latency_ms)}
+
+    @app.get("/agent/runs/{run_id}", tags=["agent"],
+             summary="The full trace of an agent run (yours, or any run for auditors)")
+    def agent_trace(run_id: uuid.UUID, request: Request, p: Principal = Depends(current_principal)):
+        with request.app.state.engine.connect() as conn:
+            run = conn.execute(text("SELECT * FROM agent.run WHERE run_id = :r"), {"r": run_id}).mappings().first()
+            if run is None or (run["principal"] != p.name and not p.can_read_audit):
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
+            steps = conn.execute(text("SELECT step_no, thought, action, input, observation, ok, latency_ms "
+                                      "FROM agent.step WHERE run_id = :r ORDER BY step_no"), {"r": run_id})
+            return {**dict(run), "trace": [dict(s) for s in steps.mappings()]}
 
     @app.get("/audit", tags=["audit"], summary="Recent audited requests (auditor role)")
     def audit(request: Request, limit: int = Query(100, ge=1, le=1000), principal: str | None = None,

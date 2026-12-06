@@ -19,7 +19,7 @@ its sources.
 | 4 | Governance: glossary, catalogue, ownership, classification, lineage, policy as code | ✅ |
 | 5 | Secure API serving certified datasets (roles from the catalogue, audit, OWASP API Top 10) | ✅ |
 | 6 | RAG over policy documents (hybrid search, pgvector, checked citations, clearance-filtered) | ✅ |
-| 7 | AI agent with tools and guardrails | ⏳ |
+| 7 | AI agent: SQL + documents + glossary as tools, guardrails, defence in depth, full trace | ✅ |
 | 8 | AI evaluation: accuracy, hallucination rate, latency, cost | ⏳ |
 | 9 | Orchestration, fine-tuning experiment, documentation | ⏳ |
 
@@ -153,6 +153,20 @@ caller ─► audit middleware ─► token / API key ─► rate limit ─► c
 - **Measured:** hit@1, hit@5 and MRR for vector, keyword and hybrid search on 27 ground-truth questions
   ([retrieval_eval.md](docs/rag/retrieval_eval.md)). Details: [docs/rag.md](docs/rag.md).
 
+## Phase 7 at a glance: a supervisory data agent
+
+- **Answers questions that need numbers and rules together** ("Which banks were below the liquidity early-warning
+  level, and what must they do?") by choosing tools: certified data (SQL), policy documents, glossary.
+- **Runs as the user who asked**: same clearance, row filter and document access as the API. No confused deputy.
+- **SQL guard + defence in depth:** the model's SQL is parsed and must be one read-only SELECT on certified data,
+  with visible columns and safe functions only; bank users' queries are rewritten to their own rows; execution is
+  read-only, time-limited, as a database role that can read only the marts. Tested by playing the model as an
+  attacker (DELETE, credential tables, pg_read_file, UNION bypasses...).
+- **Grounded answers:** citations `[T<step>]` / `[D<n>]` are checked (invented ones withhold the answer) and every
+  number is checked against the tools' output.
+- **Fully traced:** every run and step in `agent.run` / `agent.step`; replay with `python -m imari.agent --trace`.
+  Details: [docs/agent.md](docs/agent.md).
+
 ## Run it
 
 ```bash
@@ -166,6 +180,7 @@ python -m imari.pipeline                     # load, build, quality, marts, publ
 python -m imari.pipeline --step benchmark    # PostgreSQL vs ClickHouse
 python -m imari.governance impact raw.returns_submission_line   # what a change would affect
 python -m imari.rag ask "What is the minimum liquid assets ratio?" --provider claude
+python -m imari.agent "Which banks were below the 22% liquidity early-warning level in September 2026?" --steps
 python -m imari.api.admin demo               # demo API users (one per role)
 python -m imari.api                          # data API at http://127.0.0.1:8000/docs
 pytest                                       # unit tests (integration tests need *_test DBs)

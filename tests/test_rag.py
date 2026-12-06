@@ -203,7 +203,7 @@ def test_clearance_is_enforced_before_generation(corpus):
 
 def test_retrieval_quality_on_the_ground_truth_set(corpus):
     results = evaluate.run(corpus, HASH)
-    hybrid, vector, keyword = (evaluate.metrics(results, m) for m in ("hybrid", "vector", "keyword"))
+    hybrid, vector, keyword = (evaluate.metrics(results, m) for m in ("hybrid kw=1.0", "vector", "keyword"))
     assert hybrid["hit@5"] >= 0.85                       # even the offline embedder finds most passages
     assert hybrid["hit@5"] >= max(vector["hit@5"], keyword["hit@5"])
 

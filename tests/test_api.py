@@ -18,13 +18,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from imari import config, db, pipeline, transform
+from imari import config, db, transform
 from imari.api import access, admin, auth, query
 from imari.api.app import create_app
-from imari.governance import catalog
-from imari.quality import engine as dq
-from imari.sources import returns_oltp
-from simulator import bank_returns as sim
 
 pytestmark = pytest.mark.integration
 UNTIL = date(2023, 6, 30)
@@ -38,31 +34,10 @@ def user(role: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def platform():
-    if not (config.OLTP_DB_NAME.endswith("_test") and config.WAREHOUSE_DB_NAME.endswith("_test")):
-        pytest.skip("integration tests only run against *_test databases")
-    oltp, wh = db.oltp_engine(), db.warehouse_engine()
-    sim.ensure_reference_data(oltp, UNTIL)
-    with oltp.begin() as c:
-        c.execute(text("TRUNCATE submission_event, submission_line, submission RESTART IDENTITY CASCADE"))
-    pipeline.setup(wh)
-    with wh.begin() as c:
-        c.execute(text("TRUNCATE raw.returns_submission, raw.returns_submission_line, raw.returns_submission_event"))
-    for e in sim.build_events(UNTIL):
-        if e.issue != "missing":
-            try:
-                sim.submit_return(oltp, e.code, e.period, e.lines, e.at, e.by)
-            except sim.SubmissionRejected:
-                pass
-    returns_oltp.extract_and_load(oltp, wh)
-    assert transform.run_dbt(["build", "--quiet", "--exclude", "marts"])
-    dq.run(wh)
-    assert transform.run_dbt(["build", "--quiet", "--select", "marts"])
-    assert transform.run_dbt(["parse", "--quiet"])
-    catalog.write(wh, catalog.build(wh))
+def platform(certified_platform):
     for role, inst in USERS.items():
-        admin.add_user(wh, user(role), PW, role, inst)
-    return wh
+        admin.add_user(certified_platform, user(role), PW, role, inst)
+    return certified_platform
 
 
 @pytest.fixture(scope="module")

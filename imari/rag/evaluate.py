@@ -23,7 +23,10 @@ from imari.rag import search
 log = logging.getLogger("rag.eval")
 EVAL_FILE = config.CONFIG_DIR / "rag_eval.yml"
 OUT = config.ROOT / "docs" / "rag" / "retrieval_eval.md"
-MODES = ("vector", "keyword", "hybrid")
+# (label, search mode, keyword weight): plain methods, then hybrid with decreasing keyword weight
+METHODS = [("vector", "vector", None), ("keyword", "keyword", None), ("hybrid kw=1.0", "hybrid", 1.0),
+           ("hybrid kw=0.5", "hybrid", 0.5), ("hybrid kw=0.25", "hybrid", 0.25)]
+MODES = tuple(m[0] for m in METHODS)
 
 
 @dataclass
@@ -51,8 +54,8 @@ def run(engine: Engine, embedder, k: int = 10) -> list[Result]:
             continue
         want = item["expect"]
         levels = _levels(item.get("clearance", "public"))
-        for mode in MODES:
-            hits = search.search(engine, item["q"], levels, k=k, mode=mode, embedder=embedder)
+        for mode, how, weight in METHODS:
+            hits = search.search(engine, item["q"], levels, k=k, mode=how, embedder=embedder, keyword_weight=weight)
             rank = next((i for i, h in enumerate(hits, 1)
                          if h.doc_id == want["doc"] and (h.section or "").startswith(want["section"])), None)
             results.append(Result(item["q"], item["style"], mode, rank))
@@ -80,8 +83,12 @@ def report(results: list[Result], embedder_name: str) -> str:
     for mode in MODES:
         lines.append(f"| {mode} | {metrics(results, mode, 'lexical')['hit@5']:.2f} | "
                      f"{metrics(results, mode, 'paraphrase')['hit@5']:.2f} |")
-    misses = [r for r in results if r.mode == "hybrid" and (r.rank is None or r.rank > 5)]
-    lines += ["", "**Hybrid misses (not in the top 5)**", ""]
+    best = max(MODES, key=lambda m: (metrics(results, m)["mrr"], metrics(results, m)["hit@5"]))
+    lines += ["", f"**Best on this set (MRR, then hit@5): {best}.** With only "
+              f"{len({r.question for r in results})} questions, prefer a coarse choice over fine-tuning the "
+              "weight to this set (that would overfit the evaluation). Set it with RAG_KEYWORD_WEIGHT in .env."]
+    misses = [r for r in results if r.mode == "hybrid kw=1.0" and (r.rank is None or r.rank > 5)]
+    lines += ["", "**Hybrid (kw=1.0) misses (not in the top 5)**", ""]
     lines += [f"- {r.question} (rank {r.rank or '>10'})" for r in misses] or ["- none"]
     return "\n".join(lines) + "\n"
 
@@ -92,6 +99,6 @@ def main(engine: Engine, embedder) -> list[Result]:
     OUT.write_text(report(results, embedder.name), encoding="utf-8")
     for mode in MODES:
         m = metrics(results, mode)
-        log.info("%-8s hit@1 %.2f  hit@5 %.2f  MRR %.2f", mode, m["hit@1"], m["hit@5"], m["mrr"])
+        log.info("%-15s hit@1 %.2f  hit@5 %.2f  MRR %.2f", mode, m["hit@1"], m["hit@5"], m["mrr"])
     log.info("retrieval evaluation written to %s", OUT)
     return results

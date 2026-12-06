@@ -13,6 +13,7 @@ records which embedder produced it; vectors from different models are never comp
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 
 import numpy as np
@@ -59,13 +60,14 @@ class HashingEmbedder:
 
 class FastEmbedder:
     def __init__(self, model: str | None = None):
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
         try:
             from fastembed import TextEmbedding
         except ImportError as exc:
             raise RuntimeError("fastembed is not installed: pip install fastembed (or set EMBEDDER=hashing)") from exc
         self.model_name = model or config.EMBEDDING_MODEL
         self.name = f"fastembed:{self.model_name}"
-        self._model = TextEmbedding(self.model_name)
+        self._model = TextEmbedding(self.model_name, cache_dir=config.FASTEMBED_CACHE)
         if self._model.embedding_size != DIM:
             raise RuntimeError(f"{self.model_name} gives {self._model.embedding_size} dimensions; the schema "
                                f"stores {DIM}. Pick a {DIM}-dimension model or change rag.chunk.embedding.")

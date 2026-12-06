@@ -40,6 +40,7 @@ def setup(wh) -> None:
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "004_governance.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "005_security.sql")
     db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "006_rag.sql")
+    db.run_sql_file(wh, config.SQL_DIR / "warehouse" / "007_agent.sql")
     api_admin.ensure_api_role(wh)      # the data API's least-privilege database role
 
 

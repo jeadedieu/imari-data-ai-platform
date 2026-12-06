@@ -14,7 +14,10 @@ models:
       - name: institution_name
         description: Registered name.
       - name: institution_type
-        description: bank or microfinance.
+        description: "commercial_bank or microfinance (exact values; tested, so this description can't drift)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: [commercial_bank, microfinance]}
       - name: licensed_on
         description: Date the licence was granted.
       - name: is_active

@@ -44,6 +44,9 @@ PSEUDONYMISATION_KEY = os.environ.get("PSEUDONYMISATION_KEY", DEV_PSEUDONYMISATI
 API_DB_USER = os.environ.get("API_DB_USER", "imari_api")
 DEV_API_DB_PASSWORD = "imari_api_dev"
 API_DB_PASSWORD = os.environ.get("API_DB_PASSWORD", DEV_API_DB_PASSWORD)
+# The AI agent's SQL runs as this role (SET LOCAL ROLE): it can read the certified marts and nothing
+# else, not even the credential or audit tables the API role can reach. Defence in depth.
+AGENT_DB_ROLE = os.environ.get("AGENT_DB_ROLE", "imari_reader")
 # Signs the API's access tokens. Empty = a random secret per process (tokens die on restart).
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
 
@@ -53,6 +56,11 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 # no download: used in CI and as an offline fallback; much weaker on paraphrased questions).
 EMBEDDER = os.environ.get("EMBEDDER", "fastembed")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
+# Where the embedding model is kept. Not the system temp folder, which Windows may clean out.
+FASTEMBED_CACHE = os.environ.get("FASTEMBED_CACHE", str(Path.home() / ".cache" / "imari" / "fastembed"))
+# Hybrid search: weight of the keyword list in the fusion (vector list = 1.0). 1.0 = plain RRF.
+# Choose it with `python -m imari.rag eval`, which compares several weights on your embedder.
+RAG_KEYWORD_WEIGHT = float(os.environ.get("RAG_KEYWORD_WEIGHT", "1.0"))
 # Who writes the answers: "claude" (Claude Code CLI with your Claude plan), "ollama" (a local model)
 # or "extractive" (no LLM: quotes the best matching sentences; used in tests and CI).
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "extractive")
@@ -72,3 +80,5 @@ def db_url(database: str, user: str | None = None, password: str | None = None):
 def setup_logging(level: int = logging.INFO) -> None:
     logging.basicConfig(level=level, format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
                         datefmt="%H:%M:%S")
+    for noisy in ("httpx", "huggingface_hub", "urllib3"):        # one line per HTTP request is noise
+        logging.getLogger(noisy).setLevel(logging.ERROR)

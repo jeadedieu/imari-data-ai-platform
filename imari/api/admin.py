@@ -38,8 +38,18 @@ def ensure_api_role(engine: Engine) -> None:
     check credentials, and append to the audit log. It cannot read raw, staging or any personal
     data, cannot write data, and cannot change the audit log - whatever bug the API might have."""
     role, pw = _ident(config.API_DB_USER), config.API_DB_PASSWORD.replace("'", "''")
+    reader = _ident(config.AGENT_DB_ROLE)
     database = _ident(engine.url.database)
     statements = [
+        # The agent's SQL runs as this role: SELECT on the certified marts, nothing else, cannot log in.
+        f"""DO $$ BEGIN
+              IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{config.AGENT_DB_ROLE.replace("'", "''")}') THEN
+                  CREATE ROLE {reader} NOLOGIN;
+              END IF;
+            END $$""",
+        f"GRANT USAGE ON SCHEMA mart TO {reader}",
+        f"GRANT SELECT ON ALL TABLES IN SCHEMA mart TO {reader}",
+        f"ALTER DEFAULT PRIVILEGES IN SCHEMA mart GRANT SELECT ON TABLES TO {reader}",
         f"""DO $$ BEGIN
               IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{config.API_DB_USER.replace("'", "''")}') THEN
                   CREATE ROLE {role} LOGIN;
@@ -57,6 +67,9 @@ def ensure_api_role(engine: Engine) -> None:
         f"GRANT SELECT, UPDATE (last_used_at) ON security.api_key TO {role}",
         f"GRANT SELECT, INSERT ON security.audit_log TO {role}",
         f"GRANT USAGE ON SEQUENCE security.audit_log_audit_id_seq TO {role}",
+        f"GRANT {reader} TO {role}",                       # the API may switch to the reader role
+        f"GRANT USAGE ON SCHEMA agent TO {role}",
+        f"GRANT SELECT, INSERT ON agent.run, agent.step TO {role}",
     ]
     with engine.begin() as conn, conn.connection.driver_connection.cursor() as cur:
         for stmt in statements:          # straight to the driver: no '%' placeholder surprises
